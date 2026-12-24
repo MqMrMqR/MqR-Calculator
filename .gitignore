@@ -1,0 +1,10 @@
+/pvt media for codex/
+/node_modules/
+/Preview*.png
+__pycache__/
+*.pyc
+*.zip
+.DS_Store
+Thumbs.db
+.env
+.env.*

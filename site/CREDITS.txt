@@ -1,0 +1,10 @@
+MqR Calculator
+https://github.com/MqMrMqR/MqR-Calculator
+
+This independent calculator simulation is not affiliated with or endorsed by Casio.
+The front photograph and original marks belong to Casio.
+https://www.casio.com/content/dam/casio/product-info/locales/intl/en/calc/product/scientific/F/FX/FX9/fx-991ESPLUS-2/assets/fx-991ES_PLUS-2_F.png
+
+Math.js notices are in vendor/LICENSE, vendor/NOTICE and vendor/math.js.LICENSE.txt.
+The Python, Pyodide, SymPy and mpmath notices are in vendor/licenses.
+The offline archive includes these files alongside the calculator.

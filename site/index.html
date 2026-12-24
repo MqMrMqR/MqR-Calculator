@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#e9e9e7" />
+    <title>MqR Calculator</title>
+    <meta
+      name="description"
+      content="Use a scientific calculator with a dot-matrix display. Switch to MqR for symbolic algebra, calculus and worked steps in your browser."
+    />
+    <meta property="og:title" content="MqR Calculator" />
+    <meta
+      property="og:description"
+      content="Explore equations, calculus and step-by-step solutions on a scientific keypad."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/MqMrMqR/MqR-Calculator/main/Preview/Calculator.png"
+    />
+    <link rel="icon" type="image/svg+xml" href="mark.svg" />
+    <link rel="preload" as="image" href="fx-991es-plus-2.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-edition="Main">
+    <aside class="editions" aria-label="Calculator edition">
+      <div class="picker" role="radiogroup" aria-label="Calculator edition">
+        <input id="main-edition" name="edition" type="radio" value="Main" checked />
+        <label for="main-edition">Main</label>
+        <input id="mqr-edition" name="edition" type="radio" value="MqR" />
+        <label for="mqr-edition">MqR</label>
+      </div>
+      <details id="guide">
+        <summary>CAS Guide</summary>
+        <div class="notes" role="region" aria-label="CAS instructions" tabindex="0">
+          <h2>Symbolic calculations</h2>
+          <p>
+            MqR starts in <strong>COMP</strong>. Press <strong>MODE 4</strong> or <strong>SHIFT 3</strong> to
+            open CAS. Use <strong>▼</strong> for page 2 and <strong>▲</strong> for page 1. Press a number to
+            choose an operation.
+          </p>
+          <h3>Try factoring</h3>
+          <p>Choose <strong>2 Factor</strong> and enter the following keys in order.</p>
+          <kbd>CALC x² − 1 =</kbd>
+          <p>
+            The result is <strong>(X−1)(X+1)</strong>. Press <strong>CALC</strong> again to see how it was
+            factored.
+          </p>
+          <h3>Follow the steps</h3>
+          <p>
+            Press <strong>CALC</strong> or the keyboard key <strong>K</strong> to start at the first step. Press
+            <strong>▲</strong> on a result to go straight to the preceding step. For multiple solutions, the
+            arrows move through the solutions first.
+          </p>
+          <p>
+            The highlighted number shows your step. Use <strong>▼</strong> to go forward and
+            <strong>▲</strong> to go back. Scroll long expressions with <strong>◀ ▶</strong>. Press
+            <strong>CALC</strong>, <strong>=</strong> or <strong>AC</strong> to return.
+          </p>
+          <p>
+            <strong>Exclude</strong> lists values that make the original denominator zero.
+            <strong>Flip sign</strong> shows why reversing a difference changes its sign.
+            <strong>Cancel</strong> crosses out common factors. <strong>Reduced</strong> shows what remains.
+          </p>
+          <h3>Enter an expression</h3>
+          <p>
+            Press <strong>CALC</strong> to insert the current variable, initially X. Use <strong>RCL</strong> to
+            select another one. Enter Y with <strong>ALPHA S⇔D</strong> and Z with <strong>ALPHA M+</strong>.
+          </p>
+          <p>
+            Use <strong>ALPHA CALC</strong> for an equals sign inside an equation. Solve and System assume a
+            right side of zero if you enter only the left side.
+          </p>
+          <p>
+            You can paste an expression such as <code>sin(x)/x</code> into an open field.
+            <strong>ENG</strong> enters ∞. CAS uses radians.
+          </p>
+          <h3>Try a limit</h3>
+          <p>Choose <strong>7 Limit</strong> to evaluate sin(X)/X as X approaches zero.</p>
+          <kbd>sin CALC ) ÷ CALC = 0 =</kbd>
+          <p>The limit is <strong>1</strong>.</p>
+          <h3>Read and reuse results</h3>
+          <p>
+            Press <strong>=</strong> to confirm each field. Use <strong>▲ ▼</strong> to browse solutions and
+            <strong>S⇔D</strong> to switch between exact and decimal results when available.
+          </p>
+          <p>
+            From a result, press <strong>=</strong> to edit the problem or <strong>AC</strong> to clear it.
+            Choose another operation with <strong>SHIFT 3</strong> and insert the selected result with
+            <strong>Ans</strong>.
+          </p>
+          <h3>Recall a problem</h3>
+          <p>
+            Press <strong>AC</strong> to clear a result, then <strong>▲</strong> for the latest problem or
+            <strong>▼</strong> for the oldest. From a result, <strong>SHIFT ▲</strong> jumps to the previous
+            problem. Use <strong>▲ ▼</strong> to browse history.
+          </p>
+          <p>
+            <strong>Hist #</strong> identifies a saved problem. Press <strong>=</strong> to see its result,
+            <strong>DEL</strong> to edit a copy or <strong>CALC</strong> to review the steps.
+          </p>
+        </div>
+      </details>
+    </aside>
+    <main aria-label="MqR Calculator">
+      <div id="face">
+        <svg class="brand" viewBox="0 0 141 46" role="img" aria-label="MqR">
+          <defs>
+            <linearGradient id="silver" x2="0" y2="1">
+              <stop stop-color="#faf8f3" />
+              <stop offset="1" stop-color="#b4b2af" />
+            </linearGradient>
+          </defs>
+          <path
+            fill="url(#silver)"
+            fill-rule="evenodd"
+            d="M1 35V1H17L26 21L35 1H51V35H40V12L30 35H22L12 12V35Z
+            M82 12V9H92V45H81V32Q78 36 69 36Q55 36 55 22Q55 8 69 8Q78 8 82 12Z M66 22Q66 28 74 28Q82 28 82 22Q82 16 74 16Q66 16 66 22Z
+            M98 35V1H126Q139 1 139 12Q139 20 131 22L141 35H127L119 24H110V35Z M110 9V16H123Q128 16 128 12.5Q128 9 123 9Z"
+          />
+        </svg>
+        <span class="cas-legend" aria-hidden="true">CAS</span>
+        <div id="glass">
+          <div id="status" aria-hidden="true"></div>
+          <canvas id="lcd" width="960" height="310" aria-hidden="true"></canvas>
+          <output id="readout" aria-live="polite" aria-atomic="true"></output>
+        </div>
+        <div id="keys" role="group" aria-label="Calculator keys"></div>
+      </div>
+    </main>
+    <script src="vendor/math.js"></script>
+    <script src="math-engine.js"></script>
+    <script src="editor.js"></script>
+    <script src="calculator.js"></script>
+    <script src="display.js"></script>
+    <script src="cas-kernel.js"></script>
+    <script src="cas-runtime.js"></script>
+    <script src="cas.js"></script>
+    <script src="keys.js"></script>
+  </body>
+</html>

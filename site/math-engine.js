@@ -1,0 +1,766 @@
+'use strict';
+// Constants are in the order printed inside the hard case. CODATA 2014.
+const symbols =
+  'mp mn me mμ a₀ h μN μB ħ α re λC γp λp λn R∞ u μp μe μn μμ F e NA k Vm R C₀ C₁ C₂ σ ε₀ μ₀ Φ₀ g G₀ Z₀ t G atm'.split(
+    ' ',
+  );
+const constants = [
+  1.672621898e-27,
+  1.674927471e-27,
+  9.10938356e-31,
+  1.883531594e-28,
+  5.2917721067e-11,
+  6.62607004e-34,
+  5.050783699e-27,
+  9.274009994e-24,
+  1.0545718e-34,
+  7.2973525664e-3,
+  2.8179403227e-15,
+  2.4263102367e-12,
+  2.6752219e8,
+  1.32140985396e-15,
+  1.31959090481e-15,
+  10973731.568508,
+  1.66053904e-27,
+  1.4106067873e-26,
+  -9.28476462e-24,
+  -9.662365e-27,
+  -4.49044826e-26,
+  96485.33289,
+  1.6021766208e-19,
+  6.022140857e23,
+  1.38064852e-23,
+  0.022710947,
+  8.3144598,
+  299792458,
+  3.74177179e-16,
+  0.0143877736,
+  5.670367e-8,
+  1 / (4e-7 * Math.PI * 299792458 ** 2),
+  4e-7 * Math.PI,
+  2.067833831e-15,
+  9.80665,
+  7.748091731e-5,
+  4e-7 * Math.PI * 299792458,
+  273.15,
+  6.67408e-11,
+  101325,
+];
+const units = [
+  'in cm',
+  'ft m',
+  'yd m',
+  'mile km',
+  'nmi m',
+  'acre m²',
+  'galUS L',
+  'galUK L',
+  'pc km',
+  'km/h m/s',
+  'oz g',
+  'lb kg',
+  'atm Pa',
+  'mmHg Pa',
+  'hp kW',
+  'kgf/cm² Pa',
+  'kgf.m J',
+  'psi kPa',
+  '°F °C',
+  'J cal',
+];
+const factors = [
+  2.54,
+  0.3048,
+  0.9144,
+  1.609344,
+  1852,
+  4046.8564224,
+  3.785411784,
+  4.54609,
+  3.085678e13,
+  1 / 3.6,
+  28.349523125,
+  0.45359237,
+  101325,
+  133.3224,
+  0.74569987158227,
+  98066.5,
+  9.80665,
+  6.894757293168,
+  5 / 9,
+  1 / 4.1858,
+];
+function conversion(i) {
+  let u = units[i >> 1].split(' ');
+  return (i % 2 ? u.reverse() : u).join('▶');
+}
+function convert(x, i) {
+  const n = factors[i >> 1];
+  if (i === 36) return (x - 32) * n;
+  if (i === 37) return x / n + 32;
+  return i % 2 ? x / n : x * n;
+}
+const radian = { D: Math.PI / 180, R: 1, G: Math.PI / 200 };
+const error = (message = 'Math ERROR') => {
+  throw new Error(message);
+};
+const syntax = () => error('Syntax ERROR');
+const real = (x) => (typeof x === 'number' ? x : x?.im === 0 ? x.re : error());
+const finite = (x) => (Number.isFinite(x) && Math.abs(x) < 1e100 ? x : error());
+const nearInt = (x) => (Math.abs(x - Math.round(x)) < 1e-13 ? Math.round(x) : x);
+function simplify(v) {
+  if (Array.isArray(v)) return v.map(simplify);
+  if (v?.isComplex) {
+    const re = finite(v.re),
+      im = finite(v.im);
+    if (!im || Math.abs(im) < 1e-14 * Math.abs(re)) return re;
+    return math.complex(Math.abs(re) < 1e-14 * Math.abs(im) ? 0 : re, im);
+  }
+  return finite(v);
+}
+function integrate(fn, a, b) {
+  if (a === b) return 0;
+  if (a > b) return -integrate(fn, b, a);
+  // Adaptive Simpson quadrature. Keep the evaluation count bounded.
+  let budget = 24000;
+  function step(l, r, fl, fm, fr, guess, epsilon, depth) {
+    if ((budget -= 2) < 0) error('Time Out');
+    const m = (l + r) / 2,
+      p = fn((l + m) / 2),
+      q = fn((m + r) / 2);
+    const left = ((m - l) * (fl + 4 * p + fm)) / 6,
+      right = ((r - m) * (fm + 4 * q + fr)) / 6;
+    const correction = (left + right - guess) / 15;
+    if (Math.abs(correction) <= epsilon || !depth) return left + right + correction;
+    return (
+      step(l, m, fl, p, fm, left, epsilon / 2, depth - 1) + step(m, r, fm, q, fr, right, epsilon / 2, depth - 1)
+    );
+  }
+  const fl = fn(a),
+    fr = fn(b),
+    fm = fn((a + b) / 2),
+    approx = ((b - a) * (fl + 4 * fm + fr)) / 6;
+  return step(a, b, fl, fm, fr, approx, 1e-11 * Math.max(1, Math.abs(approx)), 18);
+}
+function derivative(fn, x) {
+  const h = 1e-4 * Math.max(1, Math.abs(x));
+  return (fn(x - 2 * h) - 8 * fn(x - h) + 8 * fn(x + h) - fn(x + 2 * h)) / (12 * h);
+}
+function solve(fn, guess) {
+  let x = guess;
+  for (let n = 0; n < 80; n++) {
+    const y = fn(x);
+    if (y === 0) return [x, 0];
+    let d = derivative(fn, x);
+    if (Math.abs(d) < 1e-14) {
+      x += 0.1;
+      continue;
+    }
+    const next = x - y / d;
+    if (Math.abs(next - x) <= 1e-12 * Math.max(1, Math.abs(next))) {
+      const diff = fn(next);
+      if (Math.abs(diff) < 1e-7) return [next, diff];
+    }
+    x = next;
+  }
+  error("Can't Solve");
+}
+const prec = {
+  or: 1,
+  xor: 1,
+  xnor: 1,
+  and: 2,
+  '+': 3,
+  '−': 3,
+  '×': 4,
+  '÷': 4,
+  Dot: 4,
+  nPr: 5,
+  nCr: 5,
+  '∠': 5,
+  '^': 8,
+  '⌟': 8,
+  'ˣ√': 8,
+};
+function addNumbers(a, b, subtract = false) {
+  const op = subtract ? math.subtract : math.add;
+  if (typeof a !== 'number' || typeof b !== 'number') return op(a, b);
+  // Evaluate decimal sums without binary cancellation in expressions such as 0.1+0.2-0.3.
+  if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) return op(a, b);
+  return Number(op(math.bignumber(a.toPrecision(15)), math.bignumber(b.toPrecision(15))).toPrecision(15));
+}
+function power(x, y) {
+  if (x === 0 && y === 0) error();
+  if (Array.isArray(x) && y === -1) return math.inv(x);
+  if (typeof x === 'number' && x < 0 && typeof y === 'number' && !Number.isInteger(y)) {
+    for (let d = 3; d <= 99; d += 2)
+      if (Math.abs(y * d - Math.round(y * d)) < 1e-12) return (-1) ** Math.round(y * d) * Math.pow(-x, y);
+  }
+  return math.pow(x, y);
+}
+function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
+  // Parse only tokens originating from the keyboard. No execution of expression strings.
+  const prefs = calc.settings,
+    angle = radian[prefs.angle],
+    base = calc.mode === 4 ? calc.base : 0;
+  let at = 0;
+  const peek = () => tokens[at],
+    take = () => tokens[at++];
+  const sub = (t, v = vars) => evaluate(t, calc, v, budget);
+  function structured({ k, f }) {
+    if (k === 'integral' || k === 'deriv' || k === 'sum') {
+      const fn = (x) => real(sub(f[0], { ...vars, X: x })),
+        a = real(sub(f[1]));
+      if (k === 'deriv') return derivative(fn, a);
+      const b = real(sub(f[2]));
+      if (k === 'integral') return integrate(fn, a, b);
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a > b) error('Argument ERROR');
+      if (b - a > 100000) error('Time Out');
+      let total = 0;
+      for (let i = 0; i <= b - a; i++) total += fn(a + i);
+      return total;
+    }
+    const [a, b, c] = f.map((v) => sub(v));
+    switch (k) {
+      case 'frac':
+        return math.divide(a, b);
+      case 'mixed':
+        return Math.sign(a || 1) * (Math.abs(a) + b / c);
+      case 'sqrt':
+        return math.sqrt(a);
+      case 'cbrt':
+        return Math.cbrt(real(a));
+      case 'root':
+        return power(b, 1 / a);
+      case 'abs':
+        return math.abs(a);
+      case 'logbase':
+        return math.log(b, a);
+      default:
+        syntax();
+    }
+  }
+  function apply(name, args) {
+    const [a, b] = args;
+    if (args.length !== 1 && !['log', 'Pol', 'Rec', 'RanInt#'].includes(name)) syntax();
+    if (['sin', 'cos', 'tan'].includes(name)) {
+      const t = real(a) * angle;
+      if (name === 'tan' && Math.abs(Math.cos(t)) < 1e-14) error();
+      const v = Math[name](t);
+      return Math.abs(v) < 1e-15 && Math.abs(t) > 1 ? 0 : v;
+    }
+    if (['sin⁻¹', 'cos⁻¹', 'tan⁻¹'].includes(name)) return Math['a' + name.slice(0, 3)](a) / angle;
+    if (['sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh'].includes(name)) return Math[name](a);
+    switch (name) {
+      case '':
+        return a;
+      case '√':
+        return math.sqrt(a);
+      case '³√':
+        return Math.cbrt(a);
+      case 'Abs':
+        return Array.isArray(a) ? math.norm(a) : math.abs(a);
+      case 'log':
+        return b === undefined ? math.log10(a) : math.log(b, a);
+      case 'ln':
+        return math.log(a);
+      case 'Rnd':
+        return +decimal(real(a), prefs).replace('−', '-');
+      case 'P':
+        return (1 + math.erf(a / Math.SQRT2)) / 2;
+      case 'Q':
+        return math.erf(a / Math.SQRT2) / 2;
+      case 'R':
+        return (1 - math.erf(a / Math.SQRT2)) / 2;
+      case 'arg':
+        return math.arg(a) / angle;
+      case 'Conjg':
+        return math.conj(a);
+      case 'det':
+        return math.det(a);
+      case 'Trn':
+        return math.transpose(a);
+      case 'Not':
+        return ~a;
+      case 'Neg':
+        return -a;
+      case 'Pol':
+      case 'Rec': {
+        if (args.length !== 2) syntax();
+        const polar = name === 'Pol';
+        if (polar && a === 0 && b === 0) error();
+        const first = polar ? Math.hypot(a, b) : a * Math.cos(b * angle),
+          second = polar ? Math.atan2(b, a) / angle : a * Math.sin(b * angle);
+        vars.X = first;
+        vars.Y = second;
+        calc.pair = [polar ? 'r' : 'X', first, polar ? 'θ' : 'Y', second];
+        return first;
+      }
+      case 'RanInt#':
+        if (!Number.isInteger(a) || !Number.isInteger(b) || a >= b) error('Argument ERROR');
+        return a + Math.floor(Math.random() * (b - a + 1));
+      default:
+        syntax();
+    }
+  }
+  function number(radix = base) {
+    let s = '';
+    while (typeof peek() === 'string' && (radix ? /^[0-9A-F]$/ : /^[0-9.]$/).test(peek())) s += take();
+    if (!s) syntax();
+    if (radix) {
+      if ([...s].some((d) => parseInt(d, 16) >= radix)) syntax();
+      let v = parseInt(s, radix);
+      if (radix !== 10) {
+        const max = radix === 2 ? 65536 : 4294967296;
+        if (v >= max) error();
+        if (v >= max / 2) v -= max;
+      }
+      return v;
+    }
+    if (Number.isNaN(+s)) syntax();
+    if (peek() === '×10') {
+      take();
+      let sign = '';
+      if (peek() === '−' || peek() === '(−)') {
+        take();
+        sign = '-';
+      } else if (peek() === '+') take();
+      let digits = '';
+      while (/^\d$/.test(peek())) digits += take();
+      if (!digits) syntax();
+      s += 'e' + sign + digits;
+    }
+    return +s;
+  }
+  function atom() {
+    if (--budget.left < 0) error('Time Out');
+    const t = peek();
+    if (t === undefined) syntax();
+    if (typeof t === 'object') return structured(take());
+    if ((base ? /^[0-9A-F]$/ : /^[0-9.]$/).test(t)) return number();
+    take();
+    if (t === '−' || t === '(−)') return math.unaryMinus(expr(7));
+    if (t === '+') return expr(7);
+    if (t === '10') return 10;
+    if (t === 'π') return Math.PI;
+    if (t === 'e') return Math.E;
+    if (t === 'i') {
+      if (calc.mode !== 2) syntax();
+      return math.complex(0, 1);
+    }
+    if (t === 'Ran#') return Math.floor(Math.random() * 1000) / 1000;
+    if (t === '×10') {
+      at--;
+      tokens = [...tokens];
+      tokens.splice(at, 0, '1');
+      return number();
+    }
+    if (t.startsWith('const:')) return constants[+t.slice(6)];
+    if (t.startsWith('base:')) return number(+t.slice(5));
+    if (t.startsWith('stat:')) return calc.statValue(t.slice(5));
+    if (Object.hasOwn(vars, t)) return vars[t];
+    if (['∫(', 'd/dx(', 'Σ('].includes(t)) {
+      const fields = [[]];
+      let depth = 0;
+      while (at < tokens.length) {
+        const token = take();
+        if (typeof token === 'string' && token.endsWith('(')) depth++;
+        if (token === ')' && --depth < 0) break;
+        if (token === ',' && depth === 0) fields.push([]);
+        else fields.at(-1).push(token);
+      }
+      const k = { '∫(': 'integral', 'd/dx(': 'deriv', 'Σ(': 'sum' }[t];
+      if (fields.length !== fieldCount[k]) syntax();
+      return structured({ k, f: fields });
+    }
+    if (t.endsWith('(')) {
+      const args = [expr(0)];
+      while (peek() === ',') {
+        take();
+        args.push(expr(0));
+      }
+      if (peek() === ')') take();
+      else if (peek() !== undefined) syntax();
+      return apply(t.slice(0, -1), args);
+    }
+    syntax();
+  }
+  function expr(min) {
+    let a = atom();
+    while (at < tokens.length) {
+      const t = peek();
+      if (t === ')' || t === ',' || t === ':' || t === '=') break;
+      if (t?.k === 'pow') {
+        take();
+        a = power(a, sub(t.f[0]));
+        continue;
+      }
+      if (t === '²' || t === '³' || t === '⁻¹') {
+        take();
+        a = power(a, t === '²' ? 2 : t === '³' ? 3 : -1);
+        continue;
+      }
+      if (['stat:x̂', 'stat:ŷ', 'stat:x̂1', 'stat:x̂2'].includes(t)) {
+        take();
+        a = estimate(calc, a, t.slice(5));
+        continue;
+      }
+      if (t === '▶t') {
+        take();
+        a = (a - calc.statValue('x̄')) / calc.statValue('σx');
+        continue;
+      }
+      if (t === '!') {
+        take();
+        if (a < 0 || !Number.isInteger(a) || a > 69) error();
+        a = math.factorial(a);
+        continue;
+      }
+      if (t === '%') {
+        take();
+        a = math.divide(a, 100);
+        continue;
+      }
+      if (t === '°') {
+        take();
+        for (let i = 1; i <= 2 && /^\d$/.test(peek()); i++) {
+          a += number() / 60 ** i;
+          if (take() !== '°') syntax();
+        }
+        continue;
+      }
+      if (['°d', 'ʳ', 'ᵍ'].includes(t)) {
+        take();
+        a *= radian[{ '°d': 'D', ʳ: 'R', ᵍ: 'G' }[t]] / angle;
+        continue;
+      }
+      if (typeof t === 'string' && t.startsWith('conv:')) {
+        if (min > 1) break;
+        take();
+        a = convert(a, +t.slice(5));
+        continue;
+      }
+      const implicit = !Object.hasOwn(prec, t);
+      const priority = implicit ? 6 : prec[t];
+      if (priority < min) break;
+      if (!implicit) take();
+      else if ((/^\d$/.test(t) || t === '.') && tokens[at - 1] !== ')') syntax();
+      const b = expr(priority + 1);
+      switch (implicit ? '×' : t) {
+        case '+':
+          a = addNumbers(a, b);
+          break;
+        case '−':
+          a = addNumbers(a, b, true);
+          break;
+        case '×':
+          a = calc.mode === 8 && Array.isArray(a) && Array.isArray(b) ? math.cross(a, b) : math.multiply(a, b);
+          break;
+        case '÷':
+          a = math.divide(a, b);
+          break;
+        case '⌟':
+          if (peek() === '⌟') {
+            take();
+            const denom = expr(priority + 1);
+            a = Math.sign(a || 1) * (Math.abs(a) + b / denom);
+          } else a = math.divide(a, b);
+          break;
+        case 'Dot':
+          a = math.dot(a, b);
+          break;
+        case '∠':
+          a = math.complex({ r: a, phi: b * angle });
+          break;
+        case '^':
+          a = power(a, b);
+          break;
+        case 'ˣ√':
+          a = power(b, 1 / a);
+          break;
+        case 'nPr':
+        case 'nCr':
+          if (a < b || b < 0 || !Number.isInteger(a) || !Number.isInteger(b) || a >= 1e10) error();
+          if ((t === 'nCr' ? Math.min(b, a - b) : b) > 500) error();
+          a = t === 'nPr' ? math.permutations(a, b) : math.combinations(a, b);
+          break;
+        case 'and':
+          a = a & b;
+          break;
+        case 'or':
+          a = a | b;
+          break;
+        case 'xor':
+          a = a ^ b;
+          break;
+        case 'xnor':
+          a = ~(a ^ b);
+          break;
+      }
+      if (base) a = Math.trunc(a);
+    }
+    return a;
+  }
+  let v = simplify(expr(0));
+  if (at < tokens.length) syntax();
+  if (v?.isComplex && calc.mode !== 2) error();
+  if (typeof v === 'number' && Math.abs(v) < 1e-99) v = 0;
+  if (base) {
+    const limit = base === 2 ? 32768 : 2147483648;
+    if (v < -limit || v >= limit) error();
+  }
+  return v;
+}
+
+// Display formatting is independent of the stored Ans precision.
+function decimal(x, s) {
+  if (!x) x = 0;
+  const v = Number(x.toPrecision(10)),
+    a = Math.abs(v);
+  if (s.format === 'Fix' && a < 1e10) return x.toFixed(s.digits);
+  if (s.format === 'Sci') return x.toExponential((s.digits || 10) - 1);
+  if (a >= 1e10 || (a !== 0 && a < (s.norm === 2 ? 1e-9 : 0.01))) return v.toExponential();
+  return String(v);
+}
+function ratio(x, max = 9999) {
+  if (x === 0 || !Number.isFinite(x) || Math.abs(x) > 1e9) return null;
+  const sign = Math.sign(x);
+  x = Math.abs(x);
+  let a = 0,
+    b = 1,
+    c = 1,
+    d = 0,
+    v = x;
+  for (let i = 0; i < 25; i++) {
+    const n = Math.floor(v);
+    [a, b] = [b, n * b + a];
+    [c, d] = [d, n * d + c];
+    if (d > max || b > 9999999999) break;
+    if (b && Math.abs(x - b / d) <= Math.abs(x) * 2e-13) return [sign * b, d];
+    v = 1 / (v - n);
+  }
+  return null;
+}
+function digits(x) {
+  return [...String(x).replaceAll('-', '−')];
+}
+// Match simple sums of two quadratic surds using small square-free radicands.
+function radicalPair(x) {
+  const roots = [1, 2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17, 19, 21, 22, 23, 26, 30];
+  const part = (a, b) => [
+    ...(Math.abs(a) === 1 && b !== 1 ? [] : digits(Math.abs(a))),
+    ...(b === 1 ? [] : [form('sqrt', digits(b))]),
+  ];
+  for (let den = 1; den <= 12; den++)
+    for (let i = 0; i < roots.length; i++) {
+      const u = roots[i],
+        p = Math.sqrt(u);
+      for (let a = 1; a <= 12; a++)
+        for (let j = i + 1; j < roots.length; j++) {
+          const v = roots[j],
+            q = Math.sqrt(v);
+          for (const sign of [1, -1]) {
+            const b = Math.round((x * den - sign * a * p) / q);
+            if (!b || Math.abs(b) > 12 || Math.abs(x - (sign * a * p + b * q) / den) > 1e-13 * Math.abs(x))
+              continue;
+            const top = [...(sign < 0 ? ['−'] : []), ...part(a, u), b < 0 ? '−' : '+', ...part(b, v)];
+            return den > 1 ? [form('frac', top, digits(den))] : top;
+          }
+        }
+    }
+}
+function numberResult(x, calc) {
+  const s = calc.settings,
+    style = calc.style;
+  if (calc.mode === 4) {
+    if (calc.base !== 10 && x < 0) x += calc.base === 2 ? 65536 : 4294967296;
+    const size = { 2: 16, 8: 11, 10: 1, 16: 8 }[calc.base];
+    return digits(x.toString(calc.base).toUpperCase().padStart(size, '0'));
+  }
+  if (style === 'dms') {
+    const n = Math.round(Math.abs(x) * 360000) / 100;
+    return digits(
+      (x < 0 ? '-' : '') +
+        Math.floor(n / 3600) +
+        '°' +
+        Math.floor((n % 3600) / 60) +
+        '′' +
+        +(n % 60).toFixed(2) +
+        '″',
+    );
+  }
+  if (style === 'eng' && x) {
+    const power = calc.eng;
+    return [...digits(+(x / 10 ** power).toPrecision(10)), '×', '1', '0', form('pow', digits(power))];
+  }
+  const exact =
+    (style === 'exact' ||
+      (s.output === 'math' && s.format === 'Norm' && style !== 'decimal' && !calc.approx)) &&
+    calc.natural;
+  if (exact && x && !Number.isInteger(x)) {
+    let r = ratio(x),
+      unit = [];
+    if (!r) {
+      r = ratio(x / Math.PI, 100);
+      if (r && Math.abs(r[0]) <= 1000) unit = ['π'];
+      else r = null;
+    }
+    if (!r) {
+      for (let i = 2; i <= 200; i++) {
+        if (Number.isInteger(Math.sqrt(i))) continue;
+        const q = ratio(x / Math.sqrt(i), 99);
+        if (q && Math.abs(q[0]) <= 999) {
+          r = q;
+          unit = [form('sqrt', digits(i))];
+          break;
+        }
+      }
+    }
+    if (!r && Math.abs(x) < 100 && /√|sin|cos|tan|\^/.test(calc.ed.text)) {
+      const pair = radicalPair(x);
+      if (pair) return pair;
+    }
+    if (r && String(Math.abs(r[0])).length + String(r[1]).length <= 10) {
+      const [n, d] = r,
+        sign = n < 0 ? ['−'] : [],
+        abs = Math.abs(n);
+      if (!unit.length && abs > d && d > 1 && (calc.mixed ?? s.mixed))
+        return [...sign, ...digits(Math.floor(abs / d)), form('frac', digits(abs % d), digits(d))];
+      const top = [...(unit.length && abs === 1 ? [] : digits(abs)), ...unit];
+      return [...sign, ...(d === 1 ? top : [form('frac', top, digits(d))])];
+    }
+  }
+  if (!calc.natural && style === 'exact') {
+    const r = ratio(x);
+    if (r && r[1] !== 1) {
+      if ((calc.mixed ?? s.mixed) && Math.abs(r[0]) > r[1])
+        return digits(Math.trunc(r[0] / r[1]) + '⌟' + Math.abs(r[0] % r[1]) + '⌟' + r[1]);
+      return digits(r[0] + '⌟' + r[1]);
+    }
+  }
+  const [mantissa, power] = decimal(x, s).split('e');
+  const out = digits(s.comma ? mantissa.replace('.', ',') : mantissa);
+  if (power != null) out.push('×', '1', '0', form('pow', digits(+power)));
+  return out;
+}
+function resultTokens(v, calc) {
+  if (v?.isComplex) {
+    if (calc.polar ?? calc.settings.polar)
+      return [
+        ...numberResult(math.abs(v), calc),
+        '∠',
+        ...numberResult(math.arg(v) / radian[calc.settings.angle], calc),
+      ];
+    return [
+      ...(v.re ? numberResult(v.re, calc) : []),
+      ...(v.im < 0 ? ['−'] : v.re ? ['+'] : []),
+      ...(Math.abs(v.im) === 1 ? [] : numberResult(Math.abs(v.im), calc)),
+      'i',
+    ];
+  }
+  return numberResult(v, calc);
+}
+function estimate(calc, x, kind) {
+  const a = calc.statValue('A'),
+    b = calc.statValue('B'),
+    t = calc.statType;
+  if (t === 3) {
+    const c = calc.statValue('C');
+    if (kind === 'ŷ') return a + b * x + c * x * x;
+    return (-b + (kind === 'x̂1' ? 1 : -1) * Math.sqrt(b * b - 4 * c * (a - x))) / (2 * c);
+  }
+  if (kind === 'ŷ') {
+    switch (t) {
+      case 2:
+        return a + b * x;
+      case 4:
+        return a + b * Math.log(x);
+      case 5:
+        return a * Math.exp(b * x);
+      case 6:
+        return a * b ** x;
+      case 7:
+        return a * x ** b;
+      case 8:
+        return a + b / x;
+    }
+  }
+  switch (t) {
+    case 2:
+      return (x - a) / b;
+    case 4:
+      return Math.exp((x - a) / b);
+    case 5:
+      return Math.log(x / a) / b;
+    case 6:
+      return Math.log(x / a) / Math.log(b);
+    case 7:
+      return (x / a) ** (1 / b);
+    case 8:
+      return b / (x - a);
+  }
+}
+function statistics(rows, type, freq, name) {
+  const data = rows.filter((r) => r[0] != null).map((r) => [r[0], r[1] ?? 0, freq ? (r.at(-1) ?? 1) : 1]);
+  const sum = (f) => data.reduce((s, [x, y, w]) => s + w * f(x, y), 0),
+    n = sum(() => 1);
+  if (!n) error();
+  const X = sum((x) => x),
+    Y = sum((x, y) => y),
+    XX = sum((x) => x * x),
+    XY = sum((x, y) => x * y),
+    YY = sum((x, y) => y * y);
+  const vx = Math.max(0, XX - (X * X) / n),
+    vy = Math.max(0, YY - (Y * Y) / n);
+  const values = {
+    'Σx²': XX,
+    Σx: X,
+    'Σy²': YY,
+    Σy: Y,
+    Σxy: XY,
+    'Σx³': sum((x) => x ** 3),
+    'Σx²y': sum((x, y) => x * x * y),
+    'Σx⁴': sum((x) => x ** 4),
+    n,
+    x̄: X / n,
+    σx: Math.sqrt(vx / n),
+    sx: Math.sqrt(vx / (n - 1)),
+    ȳ: Y / n,
+    σy: Math.sqrt(vy / n),
+    sy: Math.sqrt(vy / (n - 1)),
+    minX: Math.min(...data.map((r) => r[0])),
+    maxX: Math.max(...data.map((r) => r[0])),
+    minY: Math.min(...data.map((r) => r[1])),
+    maxY: Math.max(...data.map((r) => r[1])),
+  };
+  if (Object.hasOwn(values, name)) return finite(values[name]);
+  if (type === 3) {
+    const a = math
+      .lusolve(
+        [
+          [n, X, XX],
+          [X, XX, values['Σx³']],
+          [XX, values['Σx³'], values['Σx⁴']],
+        ],
+        [Y, XY, values['Σx²y']],
+      )
+      .flat();
+    return finite(a['ABC'.indexOf(name)]);
+  }
+  const f = (x) => (type === 4 || type === 7 ? Math.log(x) : type === 8 ? 1 / x : x);
+  const g = (y) => ([5, 6, 7].includes(type) ? Math.log(y) : y);
+  const mx = sum((x) => f(x)) / n,
+    my = sum((x, y) => g(y)) / n;
+  const cov = sum((x, y) => (f(x) - mx) * (g(y) - my)),
+    ax = sum((x) => (f(x) - mx) ** 2),
+    ay = sum((x, y) => (g(y) - my) ** 2);
+  const b = cov / ax,
+    a = my - b * mx;
+  return finite(
+    {
+      A: [5, 6, 7].includes(type) ? Math.exp(a) : a,
+      B: type === 6 ? Math.exp(b) : b,
+      r: cov / Math.sqrt(ax * ay),
+    }[name],
+  );
+}
