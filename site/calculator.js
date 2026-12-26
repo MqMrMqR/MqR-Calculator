@@ -442,14 +442,23 @@ class Calculator {
     const t = this.eqType,
       a = this.coeff;
     let answers;
-    if (t <= 2)
+    if (t <= 2) {
+      const matrix = a.map((r) => r.slice(0, -1));
+      // A dependent system can yield an arbitrary solution in LU solve.
+      // EQN has room for a single solution only. Scale each row first.
+      const scaled = matrix.map((row) => {
+        const scale = Math.max(...row.map(Math.abs));
+        if (!scale) error();
+        return row.map((entry) => entry / scale);
+      });
+      if (Math.abs(math.det(scaled)) <= 8 * Number.EPSILON) error();
       answers = math
         .lusolve(
-          a.map((r) => r.slice(0, -1)),
+          matrix,
           a.map((r) => r.at(-1)),
         )
         .flat();
-    else {
+    } else {
       if (!a[0][0]) error();
       answers = math.polynomialRoot(...a[0].slice().reverse());
       answers.sort((x, y) => math.re(y) - math.re(x) || math.im(y) - math.im(x));
@@ -511,6 +520,7 @@ class Calculator {
     if (!this.ed.empty) {
       const v = real(evaluate(this.ed.tree, this));
       const row = g.rows[g.y];
+      if (g.columns[g.x] === 'FREQ' && (!Number.isInteger(v) || v < 0)) error();
       row[g.x] = v;
       if (g.kind === 'stats' && this.settings.freq && row[cols - 1] == null) row[cols - 1] = 1;
       this.ed = new Editor();
@@ -614,7 +624,20 @@ class Calculator {
       this.ed = new Editor(this.calcAgain);
       return this.startCalc(false);
     }
-    if (this.ed.empty && this.history.length) this.ed = new Editor(copy(this.history.at(-1).tree));
+    if (
+      this.mode === 4 &&
+      this.result !== null &&
+      !this.pending.length &&
+      this.history[this.hist]?.base !== this.base
+    ) {
+      // A change of display radix must not reinterpret the old input digits.
+      return;
+    }
+    if (this.ed.empty && this.history.length) {
+      const previous = this.history.at(-1);
+      this.ed = new Editor(copy(previous.tree));
+      if (this.mode === 4) this.base = previous.base;
+    }
     if (this.ed.empty) return;
     let tree = this.ed.tree;
     if (this.pending.length) tree = this.pending.shift();
@@ -649,7 +672,14 @@ class Calculator {
     if (!this.natural && tree.includes('⌟') && !decimalOnly) this.style = 'exact';
     this.mixed = null;
     this.scroll = 0;
-    this.history.push({ tree: copy(tree), value: v, approx: this.approx, style: this.style });
+    this.history.push({
+      tree: copy(tree),
+      value: v,
+      approx: this.approx,
+      style: this.style,
+      pair: this.pair,
+      base: this.base,
+    });
     while (this.history.length > 1 && this.history.reduce((len, h) => len + literal(h.tree).length, 0) > 200)
       this.history.shift();
     this.hist = this.history.length - 1;
@@ -674,6 +704,8 @@ class Calculator {
     this.hist = i;
     this.ed = new Editor(copy(h.tree));
     this.result = h.value;
+    if (this.mode === 4) this.base = h.base;
+    this.pair = h.pair;
     this.approx = h.approx;
     this.style = h.style;
   }
@@ -703,6 +735,8 @@ class Calculator {
           'xor',
           'xnor',
         ].includes(t) || t.startsWith('conv:');
+      // Continue the number on screen, including a recalled result or variable.
+      if (chain) this.vars.Ans = this.result;
       this.clear();
       if (chain) this.ed.add('Ans');
     }
@@ -769,6 +803,17 @@ class Calculator {
       return;
     }
     if (!this.on) return;
+    if (id === 'ac' && this.mod === 'shift') {
+      this.mod = '';
+      return this.off();
+    }
+    if (this.message || this.menu) {
+      if (id === 'shift') {
+        this.mod = this.mod === 'shift' ? '' : 'shift';
+        return;
+      }
+      this.mod = '';
+    }
     if (this.message) {
       const edit = axes.includes(id);
       this.message = null;
@@ -797,7 +842,6 @@ class Calculator {
       this.menu = shift ? 'setup' : 'mode';
       return;
     }
-    if (shift && id === 'ac') return this.off();
     if (id === 'ac') {
       if (this.grid) return this.gridKey(id);
       if (this.solutions) {
@@ -865,6 +909,7 @@ class Calculator {
         if (this.canReplay) this.recallHistory(id);
       } else {
         if (this.result !== null) {
+          if (this.mode === 4 && this.history[this.hist]) this.base = this.history[this.hist].base;
           this.result = null;
           this.pending = [];
           this.pair = null;

@@ -286,7 +286,7 @@ class MqRCalculator extends Calculator {
       this.menu = 'cas1';
       return;
     }
-    if (id === 'shift' && this.menu) {
+    if (id === 'shift' && (this.menu || this.cas?.error)) {
       this.mod = this.mod === 'shift' ? '' : 'shift';
       return;
     }
@@ -317,6 +317,7 @@ class MqRCalculator extends Calculator {
     }
     if (state.error) {
       state.error = null;
+      this.mod = '';
       if (!axes.includes(id)) return;
     }
     if (id === 'shift' || id === 'alpha') return super.key(id);
@@ -367,7 +368,9 @@ class MqRCalculator extends Calculator {
       if (id === '=' || id === 'del') return;
       if (id !== 'rcl') {
         this.beginOperation(state.command, state.fields.length);
-        if (['+', '−', '×', '÷', 'pow', 'sq', 'inv', 'frac'].includes(id)) this.input('Ans');
+        const operator = mod === 'shift' ? shifted[id] : mod === 'alpha' ? alphaMap[id] : id;
+        if (['+', '−', '×', '÷', 'pow', '^', 'sq', '³', 'inv', 'frac', '!', '%'].includes(operator))
+          this.input('Ans');
       }
     }
     if (id === '=') return this.submit(mod === 'shift');

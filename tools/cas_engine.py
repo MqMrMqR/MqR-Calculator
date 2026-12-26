@@ -12,7 +12,7 @@ functions = {
     'sinh': s.sinh, 'cosh': s.cosh, 'tanh': s.tanh,
     'asinh': s.asinh, 'acosh': s.acosh, 'atanh': s.atanh,
     'ln': s.log, 'log': lambda v: s.log(v, 10), 'exp': s.exp,
-    'Abs': s.Abs, '√': s.sqrt, '³√': lambda v: s.root(v, 3),
+    'Abs': s.Abs, '√': s.sqrt, '³√': lambda v: indexed_root(v, s.Integer(3)),
 }
 saved = []
 history_values = {}
@@ -36,6 +36,27 @@ def checked_power(a, b):
             require(abs(b)*max(1, int(a).bit_length()) < 32000, 'Range ERROR')
     require(not (a == 0 and b == 0), 'Math ERROR')
     return a**b
+
+
+def indexed_root(value, index):
+    require(index.is_zero is not True, 'Math ERROR')
+    if index.is_Integer and index.is_odd and value.is_negative:
+        # The radical key selects the real odd root, as it does in COMP.
+        return s.real_root(value, index)
+    return checked_power(value, 1 / index)
+
+
+def checked_sum(expr, var, low, high, denominators):
+    # Simplification may already have removed a zero denominator from a term.
+    # Check the discrete interval, never the whole continuous interval.
+    if low.is_Integer and (high.is_Integer or high == s.oo):
+        for term in s.ordered(denominators):
+            if not term.has(var):
+                continue
+            holes = s.solveset(term, var, domain=s.Range(low, high + 1))
+            require(holes.is_empty is not False, 'Math ERROR')
+            require(holes.is_empty is True, "Can't Solve")
+    return s.summation(expr, (var, low, high))
 
 
 class Parser:
@@ -86,8 +107,21 @@ class Parser:
         return value
 
     def template(self, obj):
-        parts = [self.child(f) for f in obj['f']]
         op = obj['k']
+        if op in ('sum', 'deriv', 'integral'):
+            # X in the function is bound here. A restriction on that variable
+            # must not leak to an unrelated X elsewhere in the expression.
+            local = set()
+            fn = Parser(obj['f'][0], self.var, self.ans, local).parse()
+            self.denominators.update(d for d in local if not d.has(self.var))
+            args = [self.child(f) for f in obj['f'][1:]]
+            if op == 'sum':
+                return checked_sum(fn, self.var, *args, local)
+            if op == 'deriv':
+                require(allowed({self.var: args[0]}, local), 'Math ERROR')
+                return s.diff(fn, self.var).subs(self.var, args[0])
+            return s.integrate(fn, (self.var, *args))
+        parts = [self.child(f) for f in obj['f']]
         a = parts[0]
         if op == 'frac':
             return self.divide(a, parts[1])
@@ -96,19 +130,17 @@ class Parser:
         if op == 'sqrt':
             return self.square_root(a)
         if op == 'cbrt':
-            return s.root(a, 3)
+            return indexed_root(a, s.Integer(3))
         if op == 'root':
-            return self.power(parts[1], 1/self.denominator(a))
+            index = self.denominator(a)
+            if index.is_negative:
+                self.denominator(parts[1])
+            return indexed_root(parts[1], index)
         if op == 'abs':
             return s.Abs(a)
         if op == 'logbase':
+            require(a not in (0, 1) and parts[1] != 0, 'Math ERROR')
             return s.log(parts[1], a)
-        if op == 'integral':
-            return s.integrate(a, (self.var, parts[1], parts[2]))
-        if op == 'sum':
-            return s.summation(a, (self.var, parts[1], parts[2]))
-        if op == 'deriv':
-            return s.diff(a, self.var).subs(self.var, parts[1])
         raise CasError('Syntax ERROR')
 
     def atom(self):
@@ -138,6 +170,8 @@ class Parser:
             if t == '√(':
                 return self.square_root(v)
             require(t[:-1] in functions)
+            if t in ('ln(', 'log('):
+                require(v != 0, 'Math ERROR')
             return functions[t[:-1]](v)
         raise CasError('Syntax ERROR')
 
@@ -199,9 +233,12 @@ def special(k, *args):
 
 
 def plain(v):
+    # Keep register E distinct from Euler's constant in text and tall results.
+    if isinstance(v, s.Basic) and v.has(names['E']):
+        v = v.subs(names['E'], s.Symbol('Ereg'))
     text = str(v).replace('**', '^').replace('*', '×').replace('-', '−').replace('log(', 'ln(')
-    aliases = {'pi': 'π', 'oo': '∞', 'I': 'i', 'E': 'e'}
-    return re.sub(r'\b(pi|oo|I|E)\b', lambda match: aliases[match[0]], text)
+    aliases = {'pi': 'π', 'oo': '∞', 'I': 'i', 'E': 'e', 'Ereg': 'E'}
+    return re.sub(r'\b(pi|oo|I|E|Ereg)\b', lambda match: aliases[match[0]], text)
 
 
 def draw(v, parent=0):
@@ -410,13 +447,17 @@ def process(data):
         order = integer(fields[2],1,20)
         result = s.series(a,v,point,order+1).removeO()
     elif op == 'sum':
-        result = s.summation(a,(v,parse(fields[1]),parse(fields[2])))
+        restrictions = denominators.copy()
+        result = checked_sum(a, v, parse(fields[1]), parse(fields[2]), restrictions)
     elif op == 'area':
         result = s.integrate(a,(v,parse(fields[1]),parse(fields[2])))
     elif op == 'nth':
         result = s.simplify(s.diff(a,v,integer(fields[1],1,12)))
     elif op == 'subst':
-        result = s.simplify(a.subs(v,parse(fields[1])))
+        restrictions = denominators.copy()
+        point = parse(fields[1])
+        require(allowed({v: point}, restrictions), 'Math ERROR')
+        result = s.simplify(a.subs(v, point))
     elif op == 'trig':
         result = s.trigsimp(a)
     elif op == 'join':

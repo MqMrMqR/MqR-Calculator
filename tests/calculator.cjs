@@ -194,4 +194,58 @@ check(replay + 'up left 1 up', '4+51', 'text');
 check(replay + 'ac 2 del up', 42);
 check(replay + 'ac frac 1 down 2 up 3', '(13)/(2)', 'text');
 check(replay + 'ac alpha ) up', 'X', 'text');
+// Continuing a recalled answer must use that answer, even after newer calculations.
+check('9 = 4 = up × 2 =', 18);
+check('9 = 4 = ac down sq =', 81);
+check('5 shift rcl neg ac 2 = ac rcl neg + 2 =', 7);
+const polarReplay = run('shift + 3 shift ) 4 ) = 2 = up');
+assert.equal(polarReplay.pair[0], 'r');
+assert.equal(polarReplay.pair[1], 5);
+assert.ok(Math.abs(polarReplay.pair[3] - 53.13010235415598) < 1e-10);
+passed += 3;
+
+// Repeating = after a radix conversion must not read decimal 10 as binary 10.
+check('mode 4 1 0 = log =', '0000000000001010', 'display');
+check('mode 4 log 1 0 = sq =', 2);
+check('mode 4 1 0 = log left + 1 =', 11);
+check('mode 4 1 0 = log 1 = up', '10', 'display');
+
+check('shift mode 6 2 1 . 0 0 5 =', '1.01', 'display');
+check('shift mode 6 2 neg 2 . 6 7 5 =', '−2.68', 'display');
+check('shift mode 6 2 neg 0 . 0 0 1 =', '0.00', 'display');
+check('shift mode 7 3 1 . 0 0 5 =', '1.01×10^(0)', 'display');
+check('log 2 shift ) 8 ) =', 3);
+check('log 2 shift ) 8 shift ) 1 ) =', 'Syntax ERROR', 'message');
+check('alpha . 1 shift ) 3 shift ) 5 ) =', 'Syntax ERROR', 'message');
+for (const keys of [
+  'logbase 0 right 2 =',
+  'logbase 1 right 2 =',
+  'log 0 shift ) 2 ) =',
+  'shift pow 0 right 1 =',
+  '1 ÷ 0 inv =',
+  '1 ÷ ( 1 ÷ 0 ) =',
+  'sqrt neg 1 right sq =',
+])
+  check(keys, 'Math ERROR', 'message');
+check('mode 2 sqrt neg 1 right sq =', -1);
+
+const largeStats = 'mode 3 1 1 0 0 0 0 0 0 0 0 = 1 0 0 0 0 0 0 0 1 = ac shift 1 4 ';
+check(largeStats + '3 =', 0.5);
+check(largeStats + '4 =', Math.SQRT1_2);
+const weighted = 'shift mode down 4 1 mode 3 1 1 = 5 = up up right ';
+check(weighted + '3 = 1 = ac shift 1 4 3 =', Math.sqrt(3));
+check(weighted + '0 = 1 = ac shift 1 6 1 =', 5);
+check(weighted + 'neg 2 =', 'Math ERROR', 'message');
+check(weighted + '1 . 5 =', 'Math ERROR', 'message');
+check('mode 5 1 1 = 1 = 2 = 2 = 2 = 4 = =', 'Math ERROR', 'message');
+check('mode 5 1 1 = 1 = 2 = 2 = 2 = 7 = =', 'Math ERROR', 'message');
+check('mode 5 2 1 = 2 = 3 = 4 = 2 = 4 = 6 = 8 = 0 = 0 = 1 = 2 = =', 'Math ERROR', 'message');
+check('mode 5 2 1 = 0 = 0 = 4 = 0 = 1 = 0 = 3 = 0 = 0 = 1 = 2 = = = =', 2);
+check('1 ÷ 3 + 1 ÷ 3 + 1 ÷ 3 − 1 =', 0);
+check('0 . 3 ÷ 0 . 1 − 3 =', 0);
+check('0 . 1 × 3 − 0 . 3 =', 0);
+check('1 exp neg 2 0 right + 1 exp neg 2 0 =', 2e-20);
+check('mode shift ac', false, 'on');
+check('1 ÷ 0 = shift ac', false, 'on');
+check('1 ÷ 0 = shift ac on 2 + 3 =', 5);
 console.log(passed + ' checks passed');

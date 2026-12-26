@@ -186,8 +186,12 @@ function addNumbers(a, b, subtract = false) {
   const op = subtract ? math.subtract : math.add;
   if (typeof a !== 'number' || typeof b !== 'number') return op(a, b);
   // Evaluate decimal sums without binary cancellation in expressions such as 0.1+0.2-0.3.
-  if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) return op(a, b);
-  return Number(op(math.bignumber(a.toPrecision(15)), math.bignumber(b.toPrecision(15))).toPrecision(15));
+  const sum = op(a, b);
+  if (Number.isSafeInteger(sum)) return sum;
+  // Do not round each third or seventh to 15 digits before the next addition.
+  // Preserve full intermediate precision and only discard cancellation noise.
+  const result = Number(op(math.bignumber(String(a)), math.bignumber(String(b))));
+  return Math.abs(result) <= Number.EPSILON * Math.max(Math.abs(a), Math.abs(b)) ? 0 : result;
 }
 function power(x, y) {
   if (x === 0 && y === 0) error();
@@ -207,6 +211,15 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
   const peek = () => tokens[at],
     take = () => tokens[at++];
   const sub = (t, v = vars) => evaluate(t, calc, v, budget);
+  function logarithm(value, radix) {
+    if (radix === 0 || radix === 1 || value === 0) error();
+    if (calc.mode !== 2 && (value < 0 || radix < 0)) error();
+    return math.log(value, radix);
+  }
+  function root(value, index) {
+    if (index === 0) error();
+    return power(value, 1 / index);
+  }
   function structured({ k, f }) {
     if (k === 'integral' || k === 'deriv' || k === 'sum') {
       const fn = (x) => real(sub(f[0], { ...vars, X: x })),
@@ -231,18 +244,19 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
       case 'cbrt':
         return Math.cbrt(real(a));
       case 'root':
-        return power(b, 1 / a);
+        return root(b, a);
       case 'abs':
         return math.abs(a);
       case 'logbase':
-        return math.log(b, a);
+        return logarithm(b, a);
       default:
         syntax();
     }
   }
   function apply(name, args) {
     const [a, b] = args;
-    if (args.length !== 1 && !['log', 'Pol', 'Rec', 'RanInt#'].includes(name)) syntax();
+    const expected = ['Pol', 'Rec', 'RanInt#'].includes(name) ? 2 : 1;
+    if (args.length !== expected && !(name === 'log' && args.length === 2)) syntax();
     if (['sin', 'cos', 'tan'].includes(name)) {
       const t = real(a) * angle;
       if (name === 'tan' && Math.abs(Math.cos(t)) < 1e-14) error();
@@ -261,7 +275,7 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
       case 'Abs':
         return Array.isArray(a) ? math.norm(a) : math.abs(a);
       case 'log':
-        return b === undefined ? math.log10(a) : math.log(b, a);
+        return b === undefined ? math.log10(a) : logarithm(b, a);
       case 'ln':
         return math.log(a);
       case 'Rnd':
@@ -286,7 +300,6 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
         return -a;
       case 'Pol':
       case 'Rec': {
-        if (args.length !== 2) syntax();
         const polar = name === 'Pol';
         if (polar && a === 0 && b === 0) error();
         const first = polar ? Math.hypot(a, b) : a * Math.cos(b * angle),
@@ -385,9 +398,21 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
     }
     syntax();
   }
+  function validateOperand(value) {
+    // Reject invalid intermediate values even when the outer operation
+    // could turn them back into a finite real number, e.g. 1 ÷ (0⁻¹).
+    if (typeof value === 'number' && !Number.isFinite(value)) error();
+    if (
+      value?.isComplex &&
+      ((calc.mode !== 2 && value.im !== 0) || !Number.isFinite(value.re) || !Number.isFinite(value.im))
+    )
+      error();
+    return value;
+  }
   function expr(min) {
     let a = atom();
     while (at < tokens.length) {
+      validateOperand(a);
       const t = peek();
       if (t === ')' || t === ',' || t === ':' || t === '=') break;
       if (t?.k === 'pow') {
@@ -476,7 +501,7 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
           a = power(a, b);
           break;
         case 'ˣ√':
-          a = power(b, 1 / a);
+          a = root(b, a);
           break;
         case 'nPr':
         case 'nCr':
@@ -499,7 +524,7 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
       }
       if (base) a = Math.trunc(a);
     }
-    return a;
+    return validateOperand(a);
   }
   let v = simplify(expr(0));
   if (at < tokens.length) syntax();
@@ -517,8 +542,13 @@ function decimal(x, s) {
   if (!x) x = 0;
   const v = Number(x.toPrecision(10)),
     a = Math.abs(v);
-  if (s.format === 'Fix' && a < 1e10) return x.toFixed(s.digits);
-  if (s.format === 'Sci') return x.toExponential((s.digits || 10) - 1);
+  // Round from the calculator's decimal precision, not the binary value
+  // just below a halfway point (e.g. 1.005 in Fix 2).
+  if (s.format === 'Fix' && a < 1e10) {
+    const rounded = math.bignumber(x.toPrecision(15)).toFixed(s.digits);
+    return Number(rounded) === 0 ? rounded.replace('-', '') : rounded;
+  }
+  if (s.format === 'Sci') return math.bignumber(x.toPrecision(15)).toExponential((s.digits || 10) - 1);
   if (a >= 1e10 || (a !== 0 && a < (s.norm === 2 ? 1e-9 : 0.01))) return v.toExponential();
   return String(v);
 }
@@ -701,7 +731,9 @@ function estimate(calc, x, kind) {
   }
 }
 function statistics(rows, type, freq, name) {
-  const data = rows.filter((r) => r[0] != null).map((r) => [r[0], r[1] ?? 0, freq ? (r.at(-1) ?? 1) : 1]);
+  const data = rows
+    .filter((r) => r[0] != null && (!freq || r.at(-1) !== 0))
+    .map((r) => [r[0], r[1] ?? 0, freq ? (r.at(-1) ?? 1) : 1]);
   const sum = (f) => data.reduce((s, [x, y, w]) => s + w * f(x, y), 0),
     n = sum(() => 1);
   if (!n) error();
@@ -710,8 +742,10 @@ function statistics(rows, type, freq, name) {
     XX = sum((x) => x * x),
     XY = sum((x, y) => x * y),
     YY = sum((x, y) => y * y);
-  const vx = Math.max(0, XX - (X * X) / n),
-    vy = Math.max(0, YY - (Y * Y) / n);
+  // Center first. Subtracting two sums of squares loses the spread when
+  // values are close together and far from zero. Keep frequency weights.
+  const vx = sum((x) => (x - X / n) ** 2),
+    vy = sum((x, y) => (y - Y / n) ** 2);
   const values = {
     'Σx²': XX,
     Σx: X,

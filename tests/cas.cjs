@@ -237,7 +237,30 @@ const { pathToFileURL } = require('node:url');
     await check('ac down =', opposite);
     await check('shift 3 1 ans + calc sq + calc alpha sd + alpha sd sq =', '0');
 
+    // Radicals on the keypad select a real odd root. Bound-variable checks
+    // still apply after the symbolic engine has cancelled a common factor.
+    await check('shift 3 1 shift sqrt neg 8 =', '−2');
+    await check('shift 3 1 shift pow 5 right neg 3 2 =', '−2');
+    await check('shift 3 1 logbase 0 right 2 =', 'Math ERROR');
+    await check('ac ac shift 3 1 logbase 1 right 2 =', 'Math ERROR');
+    await check('ac ac shift 3 1 logbase 2 right 8 =', '3');
+    await check('shift 3 1 shift logbase calc ÷ calc right 0 right 1 =', 'Math ERROR');
+    await check('ac ac shift 3 1 shift integral calc ÷ calc right 0 =', 'Math ERROR');
+    await check('ac ac shift 3 1 shift integral calc sq right 3 =', '6');
+
     const cases = [
+      ['subst', ['x/x', '0'], 'Math ERROR'],
+      ['subst', ['(x-1)^2/(x-1)', '1'], 'Math ERROR'],
+      ['subst', ['(x-1)^2/(x-1)', '3'], ['2']],
+      ['subst', ['(x^2-1)/(x-1)', '1'], 'Math ERROR'],
+      ['limit', ['(x^2-1)/(x-1)', '1'], ['2']],
+      ['limit', ['x/x', '0'], ['1']],
+      ['sum', ['x/x', '0', '1'], 'Math ERROR'],
+      ['sum', ['(x-1)^2/(x-1)', '1', '3'], 'Math ERROR'],
+      ['sum', ['(2x-1)/(2x-1)', '0', '1'], ['2']],
+      ['sum', ['x/x', '1', '5'], ['5']],
+      ['simplify', ['exp(1)+E'], ['E + e']],
+      ['solve', ['x+E=0'], ['X=−E']],
       ['simplify', ['x^2+2x+1'], ['(X + 1)^2']],
       ['simplify', ['(x+1)^2-(x-1)^2'], ['4×X']],
       ['simplify', ['(xz-4z)/(z^2(4-x))'], ['−1/Z']],
@@ -290,6 +313,42 @@ const { pathToFileURL } = require('node:url');
       assert.deepEqual(actual, want, op + ' ' + JSON.stringify(actual));
       checks++;
     }
+    // A previously clicked summary must not intercept Enter or reopen on
+    // mobile while the user is working through a problem with the keyboard.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#guide summary').click();
+    await page.locator('#guide summary').click();
+    await tap('shift 3 1');
+    await page.keyboard.type('x^2+2x+1');
+    await page.keyboard.press('Enter');
+    await check('', '(X + 1)^2');
+    assert.equal(await page.locator('#guide[open]').count(), 0);
+    await page.locator('#guide summary').click();
+    await page.keyboard.press('Escape');
+    await check('', '(X + 1)^2');
+    await page.locator('#guide summary').click();
+    await paste('x+x');
+    await page.keyboard.press('Enter');
+    await check('', '2×X');
+    assert.equal(await page.locator('#guide[open]').count(), 0);
+    await page.keyboard.press('k');
+    await page.keyboard.press('ArrowDown');
+    await check('', 'Collect 2/4 (1+1)X');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await check('shift 3 1 2 + 3 =', '5');
+    await page.keyboard.type('^2');
+    await page.keyboard.press('Enter');
+    await check('', '25');
+    await check('ac 5 =', '5');
+    await page.keyboard.type('!');
+    await page.keyboard.press('Enter');
+    await check('', '120');
+    await check('shift ( =', '6/5');
+    await check('ac 5 =', '5');
+    await check('shift sq =', '125');
+    await check('ac 1 ÷ 0 =', 'Math ERROR');
+    await check('shift ac', 'MqMr');
+    await check('on', '');
     await pressKeys('shift 3 6 calc sq = ac');
     await check('', '∫dx X²');
     await check('=', 'X^3/3+C');

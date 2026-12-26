@@ -61,7 +61,7 @@ function addKey(id, label, x, y, w, h, dx, dy, radius = '20%') {
   button.onmousedown = (e) => e.preventDefault();
   button.onpointerdown = (e) => {
     if (e.button !== 0) return;
-    if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
+    releaseCalculatorFocus();
     button.setPointerCapture(e.pointerId);
     button.classList.add('down');
     stopRepeat();
@@ -196,8 +196,20 @@ const keyboard = {
   '%': '%',
   '!': '!',
 };
+// Keep native Enter/Space behavior for tab navigation. Once a calculation
+// starts, Enter and the arrows belong to the calculator again.
+function releaseCalculatorFocus() {
+  const el = document.activeElement;
+  if (el?.matches('button, .editions input, #guide summary, #guide .notes')) el.blur();
+}
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.metaKey || e.ctrlKey) return;
+  if (guide.open && e.key === 'Escape') {
+    e.preventDefault();
+    guide.open = false;
+    releaseCalculatorFocus();
+    return;
+  }
   if (e.key === 'Enter' && document.activeElement?.matches('button:focus-visible')) return;
   if (e.target.matches?.('.notes') && e.key.startsWith('Arrow')) return;
   if (e.target.matches?.('summary:focus-visible') && ['Enter', ' '].includes(e.key)) return;
@@ -205,13 +217,11 @@ document.addEventListener('keydown', (e) => {
   const casInput = calculator.mode === 9 && !calculator.menu;
   const id =
     (casInput ? { k: 'calc', K: 'calc', z: 'Z', i: 'i', '^': '^' }[e.key] : null) ?? keyboard[e.key] ?? e.key;
-  if (casInput && ['Z', 'i', '^', 'A', 'B', 'C', 'D', 'E', 'F', 'M'].includes(id)) {
-    e.preventDefault();
-    press(id);
-    return;
-  }
-  if (!buttons.has(id) && !['π', 'X', 'Y', 'e', '%', '!'].includes(id)) return;
+  const casKey = casInput && ['Z', 'i', '^', 'A', 'B', 'C', 'D', 'E', 'F', 'M'].includes(id);
+  if (!casKey && !buttons.has(id) && !['π', 'X', 'Y', 'e', '%', '!'].includes(id)) return;
   e.preventDefault();
+  releaseCalculatorFocus();
+  closeOverlappingGuide();
   buttons.get(id)?.classList.add('down');
   press(id);
 });
@@ -251,17 +261,22 @@ for (const input of editionInputs) {
     if (e.detail) input.blur();
   };
 }
+function closeOverlappingGuide() {
+  if (!guide.open) return;
+  const notes = guide.querySelector('.notes').getBoundingClientRect();
+  if (notes.left < document.querySelector('main').getBoundingClientRect().right) guide.open = false;
+}
 document.addEventListener('pointerdown', (e) => {
-  if (guide.open && !guide.contains(e.target)) {
-    const notes = guide.querySelector('.notes').getBoundingClientRect();
-    const side = document.querySelector('main').getBoundingClientRect().right;
-    if (notes.left < side || !pad.contains(e.target)) guide.open = false;
-  }
+  if (guide.contains(e.target)) return;
+  if (pad.contains(e.target)) closeOverlappingGuide();
+  else guide.open = false;
 });
 document.addEventListener('paste', (e) => {
   const state = calculator.cas;
   if (!calculator.on || calculator.menu || !state || state.busy) return;
   e.preventDefault();
+  releaseCalculatorFocus();
+  closeOverlappingGuide();
   try {
     const tokens = casTokens(e.clipboardData.getData('text/plain'));
     if (!tokens.length) return;
