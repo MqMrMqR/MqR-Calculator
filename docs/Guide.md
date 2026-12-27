@@ -86,7 +86,11 @@ The number of steps depends on the problem. The calculator shows intermediate tr
 
 In either edition, press ▲ on a blank input to recall the latest problem or ▼ to recall the oldest. Use ▲ for older problems and ▼ for newer ones. While editing a nonempty expression, the arrow keys navigate within the expression and its fields.
 
-CAS keeps up to 30 distinct successful problems per session. Repeating the same operation with identical inputs, variable and answers moves the existing problem to the end. From a result, use `AC ▲` for the latest saved problem or `SHIFT ▲` to jump directly to the previous one. From the first CAS menu page, ▲ recalls the most recent problem. The Hist header and # number identify a saved problem. In history, press `=` for the saved result, `CALC` for its steps or `DEL` to edit a copy with all its fields. Ans uses the selected result while the engine is running. Pressing `ON` clears the problem history.
+CAS keeps up to 30 distinct successful problems per session. From a result, use `AC ▲` for the latest saved problem or `SHIFT ▲` to jump directly to the previous one. From the first CAS menu page, ▲ recalls the most recent problem.
+
+**Hist Simp #1 ×3** means the first entry in history is a simplification you calculated three times. The count appears after the second calculation. Repeating a problem moves its entry to the end and keeps the latest editable input. For example, using the fraction and cube keys and then pasting `(x^3-y^3)/(y-x)` gives one entry marked `×2` and the same nine steps. Different expressions that happen to give the same result stay separate. Changing the operation, variable, other fields or the value of Ans also makes a new entry.
+
+Press `=` for the saved result, `CALC` for its steps or `DEL` to edit a copy with all its fields. Reviewing a result or its steps leaves the count unchanged. Ans uses the selected result while the engine is running. Pressing `ON` clears the problem history.
 
 ### Limits and conventions
 

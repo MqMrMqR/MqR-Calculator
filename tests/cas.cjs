@@ -208,7 +208,9 @@ const { pathToFileURL } = require('node:url');
       await check('up up up up up', 'Input 1/9 (X³−Y³)/(Y−X)');
       await check('ac', opposite);
     }
-    await check('ac up', 'Hist Simp #1 (X³−Y³)/(Y−X)');
+    const repeatedCubes = 'Hist Simp #1 ×5 (X³−Y³)/(Y−X)';
+    await check('ac up', repeatedCubes);
+    await check('up down calc down ac', repeatedCubes);
     await check('=', opposite);
     await page.keyboard.press('k');
     await check('', 'Input 1/9 (X³−Y³)/(Y−X)');
@@ -234,8 +236,60 @@ const { pathToFileURL } = require('node:url');
     );
     // Repeated problems must not evict a different problem's symbolic Ans.
     for (let i = 0; i < 32; i++) await check('shift 3 1 1 + 2 =', '3');
+    await check('ac up', 'Hist Simp #5 ×32 1+2');
     await check('ac down =', opposite);
     await check('shift 3 1 ans + calc sq + calc alpha sd + alpha sd sq =', '0');
+
+    // The keypad, power template and pasted text can encode the same
+    // operations differently. Keep the latest editable input and one count.
+    await check('on 1 ' + cubeKeys, opposite);
+    await check('ac 4 + 5 =', '9');
+    await check('ac frac calc pow 3 right − alpha sd pow 3 right down alpha sd − calc =', opposite);
+    await check('ac up', 'Hist Simp #2 ×2 (X^(3)−Y^(3))/(Y−X)');
+    await check('up', 'Hist Simp #1 4+5');
+    for (const expr of ['(x^3-y^3)/(y-x)', '(x³-y³)/(y-x)', '(x^(3)-y^(3))/(y-x)']) {
+      await paste(expr);
+      await check('=', opposite);
+      assert.equal(await page.evaluate(() => calculator.records.length), 2);
+      await check('up', 'Reduced 8/9 −(X^(2)+XY+Y^(2))');
+      await check('ac', opposite);
+    }
+    await check('ac up', 'Hist Simp #2 ×5 (X^(3)−Y^(3))÷(Y−X)');
+    await check('del', 'Simp(X) (X^(3)−Y^(3))÷(Y−X)');
+    // Queue SHIFT ▲ in the same event turn as =. It must skip the duplicate
+    // and consume SHIFT even if the worker has not returned a result yet.
+    await check('= shift up', 'Hist Simp #1 4+5');
+    assert.equal(await page.evaluate(() => calculator.mod), '');
+    await check('down', 'Hist Simp #2 ×6 (X^(3)−Y^(3))÷(Y−X)');
+    await check('calc down', 'Domain 2/9 Y−X≠0');
+    await check('ac up =', '9');
+    await check('shift 3 1 ans + 1 =', '10');
+    await check('ac ans + 1 =', '11');
+    await check('ac up', 'Hist Simp #4 Ans+1');
+    await check('up =', '10');
+    // Equal results alone do not make different inputs the same problem.
+    await check('on 1 calc ÷ calc =', '1');
+    await check('ac 1 =', '1');
+    await check('ac 2 ÷ 2 =', '1');
+    await check('ac frac 2 down 2 =', '1');
+    await check('ac up', 'Hist Simp #3 ×2 (2)/(2)');
+    await check('up', 'Hist Simp #2 1');
+    await check('up', 'Hist Simp #1 X÷X');
+    await check('= shift up', '1');
+    // Do not collapse distinct grouping, fields or Ans values, even when
+    // the final answer is unchanged. A failed calculation never counts.
+    await check('on 1 ( 1 + 2 ) + 3 =', '6');
+    await check('ac 1 + ( 2 + 3 ) =', '6');
+    await check('ac 1 ÷ 0 =', 'Math ERROR');
+    await check('ac ac up', 'Hist Simp #2 1+(2+3)');
+    await check('shift 3 7 6 = 1 =', '6');
+    await check('ac 6 = 2 =', '6');
+    await check('ac up', 'Hist Limit #4 6');
+    await check('shift 3 1 2 =', '2');
+    await check('ac ans sq =', '4');
+    await check('ac neg 2 =', '−2');
+    await check('ac ans sq =', '4');
+    await check('ac up', 'Hist Simp #8 Ans²');
 
     // Radicals on the keypad select a real odd root. Bound-variable checks
     // still apply after the symbolic engine has cancelled a common factor.

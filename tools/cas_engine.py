@@ -61,7 +61,7 @@ def checked_sum(expr, var, low, high, denominators):
 
 class Parser:
     """Pratt parser. No Python or SymPy source strings are evaluated."""
-    def __init__(self, tokens, var, ans, denominators, divisions=None, reductions=None):
+    def __init__(self, tokens, var, ans, denominators, divisions=None, reductions=None, syntax=None):
         self.tokens = tokens
         self.pos = 0
         self.var = var
@@ -69,6 +69,10 @@ class Parser:
         self.denominators = denominators
         self.divisions = divisions if divisions is not None else []
         self.reductions = reductions if reductions is not None else []
+        # Record the entered operations in postfix order, before simplification.
+        # Templates and typed operators then match without losing precedence,
+        # canceled factors, or the distinction between e.g. X/X and 1.
+        self.syntax = syntax if syntax is not None else []
 
     def peek(self):
         return self.tokens[self.pos] if self.pos < len(self.tokens) else None
@@ -80,7 +84,8 @@ class Parser:
         return item
 
     def child(self, field):
-        return Parser(field, self.var, self.ans, self.denominators, self.divisions, self.reductions).parse()
+        return Parser(field, self.var, self.ans, self.denominators, self.divisions,
+                      self.reductions, self.syntax).parse()
 
     def divide(self, a, b):
         self.divisions.append((a, b))
@@ -112,7 +117,7 @@ class Parser:
             # X in the function is bound here. A restriction on that variable
             # must not leak to an unrelated X elsewhere in the expression.
             local = set()
-            fn = Parser(obj['f'][0], self.var, self.ans, local).parse()
+            fn = Parser(obj['f'][0], self.var, self.ans, local, syntax=self.syntax).parse()
             self.denominators.update(d for d in local if not d.has(self.var))
             args = [self.child(f) for f in obj['f'][1:]]
             if op == 'sum':
@@ -146,18 +151,25 @@ class Parser:
     def atom(self):
         t = self.take()
         if isinstance(t, dict):
-            return self.template(t)
+            value = self.template(t)
+            self.syntax.append({'frac': '÷', 'sqrt': '√(', 'abs': 'Abs('}.get(t['k'], t['k']))
+            return value
         if t in ('−', '-', '(−)', '+'):
-            return self.expr(35) * (1 if t == '+' else -1)
+            value = self.expr(35)
+            self.syntax.append('pos' if t == '+' else 'neg')
+            return value if t == '+' else -value
         if t in atoms:
+            self.syntax.append(t)
             return atoms[t]
         if t == 'Ans':
             require(self.ans is not None, 'No Ans')
+            self.syntax.append(('Ans', plain(self.ans)))
             return self.ans
         if t in '0123456789.' and len(t) == 1:
             while isinstance(self.peek(), str) and len(self.peek()) == 1 and self.peek() in '0123456789.':
                 t += self.take()
             require(t.count('.') < 2 and t != '.')
+            self.syntax.append(t)
             return s.Rational(t)
         if t.endswith('('):
             v = self.expr(0)
@@ -167,6 +179,7 @@ class Parser:
                 require(self.peek() is None)
             if t == '(':
                 return v
+            self.syntax.append(t)
             if t == '√(':
                 return self.square_root(v)
             require(t[:-1] in functions)
@@ -184,16 +197,21 @@ class Parser:
                 break
             if isinstance(t, dict) and t['k'] == 'pow':
                 a = self.power(a, self.child(self.take()['f'][0]))
+                self.syntax.append('^')
                 continue
             if t in ('²', '³', '⁻¹', '!', '%'):
                 self.take()
                 if t == '!':
+                    self.syntax.append(t)
                     require(not a.is_number or (a.is_Integer and 0 <= a <= 400), 'Range ERROR')
                     a = s.factorial(a)
                 elif t == '%':
+                    self.syntax.append(t)
                     a /= 100
                 else:
-                    a = self.power(a, {'²': 2, '³': 3, '⁻¹': -1}[t])
+                    exponent = {'²': 2, '³': 3, '⁻¹': -1}[t]
+                    self.syntax.extend(('1', 'neg', '^') if exponent == -1 else (str(exponent), '^'))
+                    a = self.power(a, exponent)
                 continue
             implicit = not isinstance(t, str) or t not in priority
             p = 30 if implicit else priority[t]
@@ -202,6 +220,7 @@ class Parser:
             if not implicit:
                 self.take()
             b = self.expr(p if t == '^' else p+1)
+            self.syntax.append('×' if implicit else '−' if t == '-' else t)
             left = a
             if implicit or t == '×':
                 a *= b
@@ -368,12 +387,14 @@ def process(data):
     previous = data.get('ans',0)
     source = history_values.get(data['ansId'], []) if data.get('ansId') is not None else saved
     ans = source[previous] if 0 <= previous < len(source) else None
-    divisions, reductions, parsed = [], [], []
+    divisions, reductions, parsed, input_key = [], [], [], []
 
     denominators = set()
 
     def parse(tokens):
-        value = Parser(tokens, v, ans, denominators, divisions, reductions).parse()
+        parser = Parser(tokens, v, ans, denominators, divisions, reductions)
+        value = parser.parse()
+        input_key.append(parser.syntax)
         parsed.append(value)
         return value
 
@@ -381,7 +402,9 @@ def process(data):
         if '=' not in tokens:
             return parse(tokens)
         i = tokens.index('=')
-        return parse(tokens[:i]) - parse(tokens[i+1:])
+        lhs = parse(tokens[:i])
+        input_key.append('=')
+        return lhs - parse(tokens[i+1:])
 
     def integer(tokens, low, high):
         value = parse(tokens)
@@ -502,7 +525,7 @@ def process(data):
         elif len(history_values)>=30:
             del history_values[next(iter(history_values))]
         history_values[data['id']] = values
-    return {'answers': answers, 'steps': steps}
+    return {'answers': answers, 'steps': steps, 'inputKey': input_key}
 
 
 def run_cas(message):

@@ -99,20 +99,23 @@ class MqRCalculator extends Calculator {
     this.menu = null;
   }
   // Immutable input snapshots keep Replay edits separate from previous results.
-  remember(id) {
+  remember(id, inputKey) {
     const s = this.cas;
-    // A repeated problem replaces its old history entry. Include the resolved
-    // answer because the same expression containing Ans can change its value.
+    // Match the parser's operations across keypad and text entry. Keep the
+    // original editor trees for recall, even with an older cached kernel.
     const fingerprint = JSON.stringify([
       s.op,
       this.variable,
-      s.fields.map((f) => f.tree),
+      inputKey ?? s.fields.map((f) => f.tree),
       s.answers.map((a) => [a.label, a.plain]),
     ]);
-    this.records = this.records.filter((record) => record.fingerprint !== fingerprint);
+    const previous = this.records.findIndex((record) => record.fingerprint === fingerprint);
+    const runs = previous < 0 ? 1 : this.records[previous].runs + 1;
+    if (previous >= 0) this.records.splice(previous, 1);
     s.record = {
       id,
       fingerprint,
+      runs,
       command: s.command,
       variable: this.variable,
       fields: s.fields.map((f) => copy(f.tree)),
@@ -250,16 +253,16 @@ class MqRCalculator extends Calculator {
         state.steps = answer.steps || [];
         state.decimal = decimal && !answer.answers[0].numericFirst;
         this.lastIndex = state.at = state.offset = 0;
-        this.remember(id);
+        this.remember(id, answer.inputKey);
       }
     } catch (err) {
       if (current()) state.error = err.message;
     } finally {
       if (current()) {
         state.busy = false;
-        if (state.answers && job.openSteps) {
-          if (job.openSteps === 'calc') this.openSteps();
-          else this.navigate(job.openSteps === 'up' ? -1 : 1);
+        if (state.answers && job.key) {
+          if (job.key === 'calc') this.openSteps();
+          else this.navigate(job.key === 'up' ? -1 : 1, job.historyOnly);
         }
         if (calculator === this) paint();
       }
@@ -310,8 +313,12 @@ class MqRCalculator extends Calculator {
     }
     const state = this.cas;
     if (state.busy) {
-      if (id === 'ac') this.cancelCas();
-      if (['calc', 'up', 'down'].includes(id)) state.busy.openSteps = id;
+      if (id === 'ac') return this.cancelCas();
+      if (['calc', 'up', 'down'].includes(id)) {
+        state.busy.key = id;
+        state.busy.historyOnly = id !== 'calc' && this.mod === 'shift';
+        this.mod = '';
+      }
       if (id === 'shift') this.mod = this.mod ? '' : 'shift';
       return;
     }
@@ -437,7 +444,8 @@ function drawCas(c) {
   const state = c.cas;
   if (!state) return '';
   if (state.busy || state.error) {
-    const message = state.error || (state.busy.openSteps ? 'Loading steps...' : 'Processing...');
+    const loadingSteps = state.busy && state.busy.key && !state.busy.historyOnly;
+    const message = state.error || (loadingSteps ? 'Loading steps...' : 'Processing...');
     textAt(message, 0, 0);
     textAt(state.error ? '[AC]:Return' : '[AC]:Cancel', 0, 24);
     return message;
@@ -468,6 +476,7 @@ function drawCas(c) {
         ? state.answers.length
         : state.fields.length;
   const index = step ? state.step : replay ? c.records.indexOf(state.record) : answer ? state.at : state.index;
+  const runs = replay ? state.record.runs : 1;
   const page = replay ? '#' + (index + 1) : count > 1 ? index + 1 + '/' + count : '';
   const max = Math.max(0, box.w + (answer ? 0 : 3) - 96);
   let y = box.u + Math.floor((22 - box.u - box.d - 1) / 2) + 9;
@@ -492,7 +501,11 @@ function drawCas(c) {
   box.draw(answer && !max ? 96 - box.w : -state.offset, y);
   ctx.restore();
   const arrows = (state.offset ? '◀' : '') + (state.offset < max ? '▶' : '');
-  const counter = step && page && header.length + arrows.length + page.length <= 10 ? 'Step ' + page : page;
+  // Reserve the right edge for the history position and run count. Only
+  // step numbers use the inverted background on the 16-character LCD.
+  let counter = page;
+  if (runs > 1) counter += ' ×' + (runs > 999 ? '999+' : runs);
+  if (step && page && header.length + arrows.length + page.length <= 10) counter = 'Step ' + page;
   const info = arrows + counter;
   const space = 16 - info.length;
   textAt(header.slice(0, space), 0, 0);
@@ -500,7 +513,7 @@ function drawCas(c) {
   if (step && counter) rect(96 - widthText(counter) - 2, 0, widthText(counter) + 2, 9);
   textAt(counter, 96 - widthText(counter) - (step ? 1 : 0), step ? 1 : 0, false, !!step);
   if (step) return [header, page, literal(tokens)].filter(Boolean).join(' ');
-  if (replay) return header + ' ' + page + ' ' + c.ed.text;
+  if (replay) return header + ' ' + page + (runs > 1 ? ' ×' + runs : '') + ' ' + c.ed.text;
   if (answer && state.steps.length) {
     const available = space - header.length - (info ? 2 : 1);
     const hint = available >= 10 ? 'CALC:Steps' : available >= 9 ? 'CALC:Step' : available >= 4 ? 'CALC' : '';
