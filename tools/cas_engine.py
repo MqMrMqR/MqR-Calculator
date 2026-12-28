@@ -104,7 +104,7 @@ class Parser:
         return result
 
     def power(self, base, exponent):
-        if s.sympify(exponent).is_negative:
+        if s.sympify(exponent).is_nonpositive:
             self.denominator(base)
         value = checked_power(base, exponent)
         if base.is_number and value.is_number and len(self.reductions) < 12:
@@ -184,8 +184,13 @@ class Parser:
                 return self.square_root(v)
             require(t[:-1] in functions)
             if t in ('ln(', 'log('):
-                require(v != 0, 'Math ERROR')
-            return functions[t[:-1]](v)
+                self.denominator(v)
+            if t == 'tan(':
+                self.denominator(s.cos(v))
+            result = functions[t[:-1]](v)
+            # A later reciprocal could otherwise turn a pole into zero.
+            require(not result.has(s.zoo, s.nan), 'Math ERROR')
+            return result
         raise CasError('Syntax ERROR')
 
     def expr(self, minimum):
@@ -328,24 +333,34 @@ def allowed(values, denominators):
     return all(term.subs(values).is_zero is not True for term in denominators)
 
 
+def exclusions(terms, variable, domain):
+    """Return finite exclusions, or None when a whole family is invalid."""
+    rows = []
+    for term in s.ordered(terms):
+        if term.is_zero is True:
+            return None
+        if not term.has(variable) or term.is_zero is False:
+            continue
+        excluded = s.solveset(term, variable, domain=domain)
+        if excluded == domain:
+            return None
+        if excluded is s.S.EmptySet:
+            continue
+        require(isinstance(excluded, s.FiniteSet), "Can't Solve")
+        for root in s.ordered(excluded):
+            row = (str(variable)+'≠', root)
+            if row not in rows:
+                rows.append(row)
+    return rows
+
+
 def solve_single(expr, var, denominators):
     # Record restrictions before automatic cancellation turns X/X into 1.
     if expr == 0:
-        rows = [('', 'All values')]
-        for term in s.ordered(denominators):
-            if not term.has(var):
-                continue
-            excluded = s.solveset(term, var, domain=s.S.Complexes)
-            if excluded is s.S.EmptySet:
-                continue
-            require(isinstance(excluded, s.FiniteSet), "Can't Solve")
-            for root in s.ordered(excluded):
-                row = (str(var)+'≠', root)
-                if row not in rows:
-                    rows.append(row)
-        if len(rows)>1:
-            rows[0] = ('', 'All except')
-        return rows
+        holes = exclusions(denominators, var, s.S.Complexes)
+        if holes is None:
+            return [('', 'No solution')]
+        return [('', 'All except' if holes else 'All values')] + holes
     if var not in expr.free_symbols:
         return [('', 'No solution')]
     if expr.is_rational_function(var):
@@ -358,7 +373,12 @@ def solve_single(expr, var, denominators):
         if not (expr.free_symbols - {var}):
             return [('', 'No solution')]
         raise CasError("Can't Solve")
-    solutions = s.solveset(expr, var, domain=s.S.Reals)
+    # Solve the numerator and check the original denominator separately.
+    # This also handles a periodic family minus isolated holes, e.g. sin(X)/X.
+    numerator, denominator = s.together(expr).as_numer_denom()
+    if denominator.has(var):
+        denominators.add(denominator)
+    solutions = s.solveset(numerator, var, domain=s.S.Reals)
     require(not solutions.has(s.ConditionSet), "Can't Solve")
     if solutions is s.S.EmptySet:
         return [('', 'No real root')]
@@ -366,15 +386,30 @@ def solve_single(expr, var, denominators):
         rows = [(str(var)+'=', v) for v in s.ordered(solutions) if allowed({var: v}, denominators)]
         return rows or [('', 'No real root')]
     rows = []
+    families = []
+    n = s.Symbol('n', integer=True)
     for item in (solutions.args if isinstance(solutions, s.Union) else [solutions]):
         if isinstance(item,s.ImageSet) and item.base_set==s.S.Integers:
             fn = item.lamda
-            rows.append((str(var)+'=',fn.expr.subs(fn.variables[0],s.Symbol('n',integer=True))))
+            families.append(fn.expr.subs(fn.variables[0], n))
         elif isinstance(item,s.FiniteSet):
-            rows += [(str(var)+'=',v) for v in s.ordered(item)]
+            rows += [(str(var)+'=',v) for v in s.ordered(item) if allowed({var: v}, denominators)]
         else:
             raise CasError("Can't Solve")
-    return rows
+    # Interleaved families such as 2πn and 2πn+π share one parameter
+    # after halving the spacing. Apply exclusions to that parameter.
+    if len(families) == 2:
+        first, second = families
+        spacing = first.diff(n)
+        if not spacing.has(n) and spacing != 0 and second.diff(n) == spacing:
+            if s.simplify(2 * (second - first) / spacing).is_odd:
+                families = [first.subs(n, n/2)]
+    for value in families:
+        holes = exclusions([d.subs(var, value) for d in denominators], n, s.S.Integers)
+        if holes is not None:
+            rows.append((str(var)+'=', value))
+            rows.extend(holes)
+    return rows or [('', 'No real root')]
 
 
 def process(data):
@@ -454,15 +489,27 @@ def process(data):
     elif op == 'system':
         equations = [a] + [equation(f) for f in fields[1:]]
         unknowns = (X,Y) if len(fields)==2 else (X,Y,names['Z'])
-        solutions = [entry for entry in s.solve(equations,unknowns,dict=True,check=True)
-                     if allowed(entry, denominators)]
+        solutions = [{}] if all(t == 0 for t in equations) else s.solve(equations,unknowns,dict=True,check=True)
+        solutions = [entry for entry in solutions if allowed(entry, denominators)]
         rows = []
         for i, values in enumerate(solutions):
-            for variable in unknowns:
-                label = str(variable) + (str(i+1) if len(solutions)>1 else '') + '='
-                rows.append((label,values.get(variable,variable)))
+            restrictions = {term.subs(values) for term in denominators}
+            # A parameter can also enter a denominator during elimination:
+            # XY=1 gives X=1/Y, with Y nonzero.
+            restrictions.update(value.as_numer_denom()[1] for value in values.values())
+            for variable in sorted(unknowns, key=lambda symbol: symbol not in values):
+                label = str(variable) + (str(i+1) if len(solutions)>1 else '')
+                if variable in values:
+                    rows.append((label+'=', values[variable]))
+                    continue
+                holes = exclusions(restrictions, variable, s.S.Complexes)
+                require(holes is not None, "Can't Solve")
+                if holes:
+                    rows.extend(holes)
+                elif values or restrictions:
+                    rows.append(('', label+' free'))
         if not rows:
-            rows = [('', 'All values' if all(t==0 for t in equations) else 'No solution')]
+            rows = [('', 'All values' if solutions else 'No solution')]
     elif op == 'apart':
         result = s.apart(a,v)
     elif op == 'series':
@@ -507,7 +554,8 @@ def process(data):
                 if value.has(s.CRootOf):
                     item['numericFirst'] = True
         answers.append(item)
-        values.append(value)
+        # A domain exclusion is not a solution to reuse via Ans.
+        values.append(None if label.endswith('≠') else value)
     try:
         steps = build_steps(op, v, a, parsed, fields, answers, values, denominators,
                             divisions, reductions, draw, equations if op == 'system' else [],

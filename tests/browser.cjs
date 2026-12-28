@@ -90,6 +90,20 @@ const { chromium } = require('playwright');
     await page.keyboard.type('12+4');
     await page.keyboard.press('Enter');
     if ((await page.locator('#readout').textContent()) !== '12+4 16') errors.push('keyboard');
+    // Check the actual LCD pixels. A correct text readout can still hide
+    // the bottom half of a limit when the answer occupies the last row.
+    const limitRows = await page.evaluate(() => {
+      'ac integral sin 2 X ) sq right 0 right 3 6 0 ='.split(' ').forEach(press);
+      const rows = [];
+      for (let y = 13; y < 22; y++) {
+        let bits = 0;
+        for (let x = 7; x < 12; x++)
+          bits = 2 * bits + Number(ctx.getImageData(x * 10 + 4, y * 10 + 4, 1, 1).data[3] > 0);
+        if (bits) rows.push(bits);
+      }
+      return rows;
+    });
+    if (limitRows.join() !== '14,17,17,17,17,14') errors.push('Clipped integral lower bound');
     const fade = await page.evaluate(async () => {
       const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       const read = (x, y) =>

@@ -96,7 +96,9 @@ Press `=` for the saved result, `CALC` for its steps or `DEL` to edit a copy wit
 
 The symbolic engine runs locally in a modern browser with WebAssembly, Web Workers and DecompressionStream. It loads when you open CAS and may take a few seconds to start. Each input field accepts up to 110 characters. A calculation can run for 16 seconds after startup. Canceling a calculation or reaching the time limit can restart the engine and clear symbolic Ans.
 
-Solve includes complex roots for polynomial equations. For nonrational equations involving trigonometric or exponential functions, it searches the real numbers. The symbol n in a periodic solution represents an integer. Some algebraic roots appear as approximations first. If a two-sided limit does not exist, use the arrows after **No limit** to inspect both one-sided limits.
+Solve includes complex roots for polynomial equations. For nonrational equations involving trigonometric or exponential functions, it searches the real numbers. Some algebraic roots appear as approximations first. If a two-sided limit does not exist, use the arrows after **No limit** to inspect both one-sided limits.
+
+In a periodic solution, n represents an integer. Press ▼ to check for restrictions. For example, solving `sin(x)/x=0` gives `X=πn` followed by `n≠0` because the original denominator cannot be zero. A restriction applies to the preceding family of solutions. Selecting an excluded value and pressing Ans gives **No Ans**. In System, `Y free` means you can choose Y and use it to find the other variables.
 
 Derivative orders range from 1 to 12 and series orders from 1 to 20. Conditional solutions and very long expressions may exceed the display's capabilities. Check domain restrictions when canceling factors or working with symbolic coefficients.
 
@@ -106,7 +108,7 @@ Derivative orders range from 1 to 12 and series orders from 1 to 20. Conditional
 - In COMP, press SHIFT and the logarithm-with-base key to enter Σ. Enter the function, then use ▲ for the upper bound and ▼ for the lower bound. An upper bound of 8 and lower bound of 88 produces **Argument ERROR**.
 - In the default MathO mode, 9.1÷9 returns 91/90. Press AC, enter 66, press AC again and press ▲ to recall the previous result.
 
-Numerical rounding, simplification of radicals and some error messages can differ from a physical calculator.
+COMP uses numerical estimates for integrals and derivatives. Use the correct angle setting when integrating trigonometric functions. Very sharp peaks, rapid oscillations and discontinuities can affect accuracy or cause a timeout. Numerical rounding, simplification of radicals and some error messages can differ from a physical calculator.
 
 ## References
 

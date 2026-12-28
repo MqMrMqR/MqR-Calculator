@@ -301,8 +301,29 @@ const { pathToFileURL } = require('node:url');
     await check('shift 3 1 shift logbase calc ÷ calc right 0 right 1 =', 'Math ERROR');
     await check('ac ac shift 3 1 shift integral calc ÷ calc right 0 =', 'Math ERROR');
     await check('ac ac shift 3 1 shift integral calc sq right 3 =', '6');
+    await check('shift 3 4 sin calc ) ÷ calc alpha calc 0 =', 'X=π×n');
+    await check('down', 'n≠0');
+    await check('shift 3 1 ans =', 'No Ans');
+    await check('ac ac sin calc ) ÷ sin calc ) =', '1');
+    await check('calc down', 'Domain 2/3 sin(X)≠0');
+    await check('down', 'Result 3/3 1');
+    await check('ac', '1');
 
     const cases = [
+      ['simplify', ['1/tan(pi/2)'], 'Math ERROR'],
+      ['simplify', ['1/(tan(pi/2)+1)'], 'Math ERROR'],
+      ['subst', ['x^0', '0'], 'Math ERROR'],
+      ['subst', ['tan(x)^(-1)', 'pi/2'], 'Math ERROR'],
+      ['solve', ['sin(x)*x/x=0'], ['X=π×n', 'n≠0']],
+      ['solve', ['sin(x)/x=0'], ['X=π×n', 'n≠0']],
+      ['solve', ['sin(x)/(x-pi)=0'], ['X=π×n', 'n≠1']],
+      ['solve', ['tan(x)=0'], ['X=π×n']],
+      ['solve', ['sin(x)*sin(x)/sin(x)=0'], ['No real root']],
+      ['system', ['x/x=1', 'y/y=1'], ['X≠0', 'Y≠0']],
+      ['system', ['x/x=1', 'y=2'], ['Y=2', 'X≠0']],
+      ['system', ['x+y=2', 'x+y=2'], ['X=2 − Y', 'Y free']],
+      ['system', ['x*y=1', 'x*y=1'], ['X=1/Y', 'Y≠0']],
+      ['system', ['x/x=1', 'x=0'], ['No solution']],
       ['subst', ['x/x', '0'], 'Math ERROR'],
       ['subst', ['(x-1)^2/(x-1)', '1'], 'Math ERROR'],
       ['subst', ['(x-1)^2/(x-1)', '3'], ['2']],

@@ -460,7 +460,14 @@ class Calculator {
         .flat();
     } else {
       if (!a[0][0]) error();
-      answers = math.polynomialRoot(...a[0].slice().reverse());
+      const [leading, linear, constant] = a[0];
+      const discriminant = linear * linear - 4 * leading * constant;
+      if (t === 3 && discriminant > 0) {
+        // Use the sign that adds magnitudes, then recover the smaller
+        // root from the product. Subtraction can round it all the way to 0.
+        const q = -0.5 * (linear + (linear < 0 ? -1 : 1) * Math.sqrt(discriminant));
+        answers = [q / leading, constant / q];
+      } else answers = math.polynomialRoot(...a[0].slice().reverse());
       answers.sort((x, y) => math.re(y) - math.re(x) || math.im(y) - math.im(x));
     }
     this.grid = null;
@@ -598,7 +605,7 @@ class Calculator {
         );
       };
       const [x, diff] = solve(fn, p.values.at(-1));
-      this.vars[v] = x;
+      this.vars.Ans = this.vars[v] = x;
       this.solution = { v, x, diff };
       this.result = x;
     } else {

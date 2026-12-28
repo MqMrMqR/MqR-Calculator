@@ -308,13 +308,15 @@ function radical(b, power) {
     b.draw(x + 6, y);
   });
 }
-function bounds(kind, fn, from, to) {
+function bounds(kind, fn, from, to, compact) {
   if (kind === 'sum') {
     // Limits sit above and below sigma. Widen the stack to accommodate X= and its value.
     const width = Math.max(12 + from.w, to.w, 10);
-    const top = Math.max(5, fn.u),
-      bottom = Math.max(5, fn.d);
-    return block(width + fn.w + 12, top + 2 + to.u + to.d, bottom + 2 + from.u + from.d, (x, y) => {
+    const top = compact ? 5 : Math.max(5, fn.u),
+      bottom = compact ? 5 : Math.max(5, fn.d);
+    const up = Math.max(fn.u, top + 2 + to.u + to.d);
+    const down = Math.max(fn.d, bottom + 1 + Math.max(6, from.u + from.d));
+    return block(width + fn.w + 12, up, down, (x, y) => {
       const center = x + Math.floor(width / 2);
       const left = center - 4;
       rect(left, y - 5, 8);
@@ -333,15 +335,18 @@ function bounds(kind, fn, from, to) {
     });
   }
   const w = Math.max(from.w, to.w);
-  return block(w + 7 + fn.w + 24, Math.max(13, fn.u), Math.max(13, fn.d), (x, y) => {
-    rect(x + 3, y - 12, 1, 25);
-    rect(x + 4, y - 13, 2);
-    rect(x + 6, y - 12);
-    rect(x + 1, y + 13, 2);
-    rect(x, y + 12);
+  const h = compact ? 10 : 13, gap = compact ? 4 : 6;
+  const up = Math.max(h, fn.u, gap + to.u + to.d);
+  const down = Math.max(h, fn.d, gap + from.u + from.d);
+  return block(w + 7 + fn.w + 24, up, down, (x, y) => {
+    rect(x + 3, y - h + 1, 1, 2 * h - 1);
+    rect(x + 4, y - h, 2);
+    rect(x + 6, y - h + 1);
+    rect(x + 1, y + h, 2);
+    rect(x, y + h - 1);
     const left = x + 7;
-    from.draw(left, y + 6 + from.u);
-    to.draw(left, y - 6 - to.d);
+    from.draw(left, y + gap + from.u);
+    to.draw(left, y - gap - to.d);
     textAt('(', left + w, y - 4, true);
     fn.draw(left + w + 6, y);
     textAt(')dX', left + w + 6 + fn.w, y - 4, true);
@@ -419,7 +424,7 @@ function tokenBox(t, small, ed) {
       ]);
     case 'sum':
     case 'integral':
-      return bounds(t.k, child(0), child(1, true), child(2, true));
+      return bounds(t.k, child(0), child(1, true), child(2, true), small && !ed);
   }
 }
 function expressionBox(tokens, small = false, ed = null, slot = false) {
@@ -750,31 +755,19 @@ function drawExpression(c) {
     textAt(b + '=' + +v.toPrecision(10), 0, 18);
     return a + '=' + u + ' ' + b + '=' + v;
   }
-  if (input.w > 96) {
+  if (input.w > 96 || (input.w && y + input.d >= outY - out.u - 1 && input.w + out.w > 94)) {
+    // Fit the whole input above the answer. Clipping this row can hide
+    // the lower limit of an integral or the denominator of a fraction.
+    const height = Math.max(1, outY - out.u - 1);
+    const source = input.w > 120 || input.u + input.d + 1 > height ? expressionBox(ed.tree, true) : input;
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, 960, 10 * (outY - out.u));
-    ctx.clip();
-    const source = input.w > 120 ? expressionBox(ed.tree, true) : input;
+    const scaleX = source.w > 120 ? 1 : Math.min(1, 96 / source.w);
+    ctx.scale(scaleX, Math.min(1, height / (source.u + source.d + 1)));
+    source.draw(0, source.u);
+    ctx.restore();
     if (source.w > 120) {
-      source.draw(0, source.u);
       rect(89, 0, 7, 9, true);
       textAt('▶', 90, 1);
-    } else {
-      ctx.scale(Math.min(1, 96 / source.w), 1);
-      source.draw(0, source.u);
-    }
-    ctx.restore();
-  } else if (input.w && y + input.d >= outY - out.u - 1 && input.w + out.w > 94) {
-    const compact = expressionBox(ed.tree, true);
-    if (compact.u + compact.d < outY - out.u) compact.draw(0, compact.u);
-    else {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, 960, Math.max(0, outY - out.u - 1) * 10);
-      ctx.clip();
-      input.draw(0, y);
-      ctx.restore();
     }
   } else input.draw(0, y);
   if (out.w > 96) {

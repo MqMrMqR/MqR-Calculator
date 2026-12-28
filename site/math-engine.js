@@ -107,7 +107,18 @@ const error = (message = 'Math ERROR') => {
 const syntax = () => error('Syntax ERROR');
 const real = (x) => (typeof x === 'number' ? x : x?.im === 0 ? x.re : error());
 const finite = (x) => (Number.isFinite(x) && Math.abs(x) < 1e100 ? x : error());
-const nearInt = (x) => (Math.abs(x - Math.round(x)) < 1e-13 ? Math.round(x) : x);
+// Reduce whole turns before converting to radians, and keep the axes exact.
+function trig(name, value, unit) {
+  const quarter = unit === 'D' ? 90 : unit === 'G' ? 100 : Math.PI / 2;
+  const reduced = unit === 'R' ? value : value % (4 * quarter);
+  const turns = reduced / quarter;
+  if (Number.isSafeInteger(turns) && turns * quarter === reduced) {
+    const i = ((turns % 4) + 4) % 4;
+    if (name === 'tan' && i % 2) error();
+    return name === 'sin' ? [0, 1, 0, -1][i] : name === 'cos' ? [1, 0, -1, 0][i] : 0;
+  }
+  return Math[name](reduced * radian[unit]);
+}
 function simplify(v) {
   if (Array.isArray(v)) return v.map(simplify);
   if (v?.isComplex) {
@@ -118,40 +129,97 @@ function simplify(v) {
   }
   return finite(v);
 }
+// Positive nodes and weights for the nested 7-point Gauss / 15-point
+// Kronrod rules. Uneven sampling avoids aliasing a periodic integrand at
+// the same phase at both endpoints, the midpoint and both quarter points.
+const quadrature = [
+  [0.9914553711208126, 0.02293532201052922, 0],
+  [0.9491079123427585, 0.06309209262997855, 0.1294849661688697],
+  [0.8648644233597691, 0.1047900103222502, 0],
+  [0.7415311855993945, 0.1406532597155259, 0.2797053914892766],
+  [0.5860872354676911, 0.1690047266392679, 0],
+  [0.4058451513773972, 0.1903505780647854, 0.3818300505051189],
+  [0.2077849550078985, 0.2044329400752989, 0],
+];
 function integrate(fn, a, b) {
   if (a === b) return 0;
   if (a > b) return -integrate(fn, b, a);
-  // Adaptive Simpson quadrature. Keep the evaluation count bounded.
-  let budget = 24000;
-  function step(l, r, fl, fm, fr, guess, epsilon, depth) {
-    if ((budget -= 2) < 0) error('Time Out');
-    const m = (l + r) / 2,
-      p = fn((l + m) / 2),
-      q = fn((m + r) / 2);
-    const left = ((m - l) * (fl + 4 * p + fm)) / 6,
-      right = ((r - m) * (fm + 4 * q + fr)) / 6;
-    const correction = (left + right - guess) / 15;
-    if (Math.abs(correction) <= epsilon || !depth) return left + right + correction;
-    return (
-      step(l, m, fl, p, fm, left, epsilon / 2, depth - 1) + step(m, r, fm, q, fr, right, epsilon / 2, depth - 1)
-    );
+  // Preserve error checks for undefined bounds. Interior nodes never
+  // evaluate the endpoints of a subinterval.
+  const start = fn(a), end = fn(b);
+  let budget = 3200, magnitude = 0, minTolerance = 0;
+  function step(l, r, fl, fr, tolerance, depth) {
+    if (--budget < 0) error('Time Out');
+    const mid = (l + r) / 2, half = (r - l) / 2, center = fn(mid);
+    let coarse = 0.4179591836734694 * center;
+    let fine = 0.2094821410847278 * center;
+    let size = Math.abs(fine);
+    for (const [node, wk, wg] of quadrature) {
+      const u = fn(mid - half * node), v = fn(mid + half * node);
+      fine += wk * (u + v);
+      coarse += wg * (u + v);
+      size += wk * (Math.abs(u) + Math.abs(v));
+    }
+    // Update the scale if subdivision reveals a previously missed peak.
+    // A small panel with a corner can use some of this global allowance.
+    const local = 1e-12 * half * size;
+    minTolerance = Math.max(minTolerance, local / 256);
+    tolerance = Math.max(tolerance, local, minTolerance);
+    // A narrow peak at a bound may be missed by both interior rules.
+    const peak = Math.max(Math.abs(fl), Math.abs(fr));
+    const missedPeak = peak > 256 * size && peak * half > tolerance;
+    if (!missedPeak && half * Math.abs(fine - coarse) <= tolerance + 1e-13 * half * size) {
+      magnitude += half * size;
+      return half * fine;
+    }
+    if (!depth || mid === l || mid === r) error('Time Out');
+    const next = tolerance / 2;
+    return step(l, mid, fl, center, next, depth - 1) + step(mid, r, center, fr, next, depth - 1);
   }
-  const fl = fn(a),
-    fr = fn(b),
-    fm = fn((a + b) / 2),
-    approx = ((b - a) * (fl + 4 * fm + fr)) / 6;
-  return step(a, b, fl, fm, fr, approx, 1e-11 * Math.max(1, Math.abs(approx)), 18);
+  const result = step(a, b, start, end, 0, 32);
+  return Math.abs(result) <= 8 * Number.EPSILON * magnitude ? 0 : result;
 }
-function derivative(fn, x) {
-  const h = 1e-4 * Math.max(1, Math.abs(x));
-  return (fn(x - 2 * h) - 8 * fn(x - h) + 8 * fn(x + h) - fn(x + 2 * h)) / (12 * h);
+function derivative(fn, x, checkSides = true) {
+  // The centered stencil alone misses poles at x and averages away corners.
+  const center = checkSides ? fn(x) : 0;
+  // Keep the stencil local even far from zero, and small enough near
+  // a singularity at zero. A binary step limits roundoff in x ± h.
+  const scale = Math.abs(x) || 1;
+  const spacing = Math.max(scale * 2 ** -36, Math.min(scale * 0.000125, 0.001));
+  let h = 2 ** Math.floor(Math.log2(spacing)), initialGap, previous;
+  let ll = fn(x - 2 * h), rr = fn(x + 2 * h);
+  for (let i = 0; i < 16; i++, h /= 2) {
+    if (x - h === x || x + h === x) error();
+    const l = fn(x - h), r = fn(x + h);
+    const slope = (8 * (r - l) - (rr - ll)) / (12 * h);
+    if (!checkSides) return slope;
+    const left = (4 * (center - l) - (center - ll)) / (2 * h);
+    const right = (4 * (r - center) - (rr - center)) / (2 * h);
+    const noise = 16 * Number.EPSILON * Math.max(Math.abs(center), Math.abs(l), Math.abs(r)) / h;
+    const gap = Math.abs(left - right);
+    initialGap ??= gap;
+    // Compare two scales as well. A vertical tangent like cbrt(X) at 0
+    // has matching left/right estimates but no finite limiting slope.
+    const matchingSides = gap <= noise + 1e-7 * Math.abs(slope);
+    if (matchingSides && previous !== undefined && Math.abs(previous - slope) <= noise + 1e-10 * Math.abs(slope))
+      return slope;
+    // At a flat extremum the two estimates can approach zero from
+    // opposite sides. At a cusp their gap persists as h shrinks.
+    if (gap < initialGap * 0.001 && Math.abs(slope) <= noise) return 0;
+    if (matchingSides && i >= 4 && Math.abs(slope) < 1e-16 && Math.abs(slope) < 0.25 * Math.abs(previous))
+      return 0;
+    previous = slope;
+    ll = l;
+    rr = r;
+  }
+  error();
 }
 function solve(fn, guess) {
   let x = guess;
   for (let n = 0; n < 80; n++) {
     const y = fn(x);
     if (y === 0) return [x, 0];
-    let d = derivative(fn, x);
+    const d = derivative(fn, x, false);
     if (Math.abs(d) < 1e-14) {
       x += 0.1;
       continue;
@@ -257,12 +325,7 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
     const [a, b] = args;
     const expected = ['Pol', 'Rec', 'RanInt#'].includes(name) ? 2 : 1;
     if (args.length !== expected && !(name === 'log' && args.length === 2)) syntax();
-    if (['sin', 'cos', 'tan'].includes(name)) {
-      const t = real(a) * angle;
-      if (name === 'tan' && Math.abs(Math.cos(t)) < 1e-14) error();
-      const v = Math[name](t);
-      return Math.abs(v) < 1e-15 && Math.abs(t) > 1 ? 0 : v;
-    }
+    if (['sin', 'cos', 'tan'].includes(name)) return trig(name, real(a), prefs.angle);
     if (['sin⁻¹', 'cos⁻¹', 'tan⁻¹'].includes(name)) return Math['a' + name.slice(0, 3)](a) / angle;
     if (['sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh'].includes(name)) return Math[name](a);
     switch (name) {
@@ -302,8 +365,8 @@ function evaluate(tokens, calc, vars = calc.vars, budget = { left: 350000 }) {
       case 'Rec': {
         const polar = name === 'Pol';
         if (polar && a === 0 && b === 0) error();
-        const first = polar ? Math.hypot(a, b) : a * Math.cos(b * angle),
-          second = polar ? Math.atan2(b, a) / angle : a * Math.sin(b * angle);
+        const first = polar ? Math.hypot(a, b) : a * trig('cos', real(b), prefs.angle),
+          second = polar ? Math.atan2(b, a) / angle : a * trig('sin', real(b), prefs.angle);
         vars.X = first;
         vars.Y = second;
         calc.pair = [polar ? 'r' : 'X', first, polar ? 'θ' : 'Y', second];
@@ -769,17 +832,24 @@ function statistics(rows, type, freq, name) {
   };
   if (Object.hasOwn(values, name)) return finite(values[name]);
   if (type === 3) {
-    const a = math
+    // A quadratic needs three distinct abscissas, regardless of frequency.
+    if (new Set(data.map(([x]) => x)).size < 3) error();
+    const mean = X / n;
+    const scale = Math.max(...data.map(([x]) => Math.abs(x - mean)));
+    const z = (x) => (x - mean) / scale;
+    const z1 = sum(z), z2 = sum((x) => z(x) ** 2), z3 = sum((x) => z(x) ** 3);
+    const [p, q, r] = math
       .lusolve(
         [
-          [n, X, XX],
-          [X, XX, values['Σx³']],
-          [XX, values['Σx³'], values['Σx⁴']],
+          [n, z1, z2],
+          [z1, z2, z3],
+          [z2, z3, sum((x) => z(x) ** 4)],
         ],
-        [Y, XY, values['Σx²y']],
+        [Y, sum((x, y) => z(x) * y), sum((x, y) => z(x) ** 2 * y)],
       )
       .flat();
-    return finite(a['ABC'.indexOf(name)]);
+    const c = r / scale ** 2, b = q / scale - 2 * c * mean;
+    return finite({ A: p - mean * (b + c * mean), B: b, C: c }[name]);
   }
   const f = (x) => (type === 4 || type === 7 ? Math.log(x) : type === 8 ? 1 / x : x);
   const g = (y) => ([5, 6, 7].includes(type) ? Math.log(y) : y);

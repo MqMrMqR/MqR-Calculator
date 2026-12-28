@@ -149,7 +149,6 @@ def build_steps(op, x, a, parsed, fields, answers, values, denominators,
             return
         if max(s.degree(n, x), s.degree(d, x)) > 32:
             return
-        domains()
         if n != 0 and s.degree(n, x) <= 12:
             quad_steps(n)
         nf = s.factor(n)
@@ -287,6 +286,8 @@ def build_steps(op, x, a, parsed, fields, answers, values, denominators,
                 put('Use sin', as_sines)
 
     def algebra():
+        if denominators:
+            domains()
         if op == 'expand':
             if a.is_Mul or a.is_Pow:
                 product_steps(a)
@@ -297,8 +298,6 @@ def build_steps(op, x, a, parsed, fields, answers, values, denominators,
             if len(pages) < 2:
                 arithmetic()
             return
-        if denominators and pair[1]==1:
-            domains()
         if op == 'trig' or (op == 'simplify' and a.has(s.sin, s.cos, s.tan)):
             trig_steps()
             return
@@ -397,7 +396,8 @@ def build_steps(op, x, a, parsed, fields, answers, values, denominators,
                     put('Isolate', fn, '=', -other)
                     inv = {s.sin:s.asin,s.cos:s.acos,s.tan:s.atan}[fn.func]
                     if values[0] is not None:
-                        put('Principal', fn.args[0], '=', inv(-other))
+                        if not denominators:
+                            put('Principal', fn.args[0], '=', inv(-other))
                         put('Period', s.pi if fn.func == s.tan else 2*s.pi)
                     break
         for answer,value in zip(answers[:6],values[:6]):
@@ -406,6 +406,7 @@ def build_steps(op, x, a, parsed, fields, answers, values, denominators,
                     put('Check', replace_variable(a, value), '=0')
 
     def system_steps():
+        domains()
         variables = [s.Symbol(k) for k in 'XYZ'[:len(equations)]]
         work = list(equations)
         for i, eq in enumerate(work):
@@ -424,7 +425,7 @@ def build_steps(op, x, a, parsed, fields, answers, values, denominators,
                 if eq.has(variable):
                     work[i] = s.expand(eq.subs(variable, isolated))
                     put('Subst '+str(variable), work[i], '=0')
-        if len(values) == len(variables) and None not in values:
+        if [answer['label'] for answer in answers] == [str(v)+'=' for v in variables]:
             chosen = dict(zip(variables, values))
             for eq in equations:
                 if eq.subs(chosen) == 0:
