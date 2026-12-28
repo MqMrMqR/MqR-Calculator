@@ -2,13 +2,28 @@
 
 # MqR Calculator
 
-**Web · Scientific calculator · Symbolic algebra · Offline ZIP**
+**Windows x64 · Web · Scientific calculator · Symbolic algebra**
 
-Use a 50-key scientific calculator with a dot-matrix display. Switch to the MqR edition to factor a polynomial, differentiate a function or follow a cancellation one step at a time. Calculations run in your browser. No account or installation is required.
+Use a 50-key scientific calculator with a dot-matrix display. Switch to the MqR edition to factor a polynomial, differentiate a function or follow a cancellation one step at a time. Calculations run locally on your computer or in your browser.
 
-**[Open the calculator](https://mqmrmqr.github.io/MqR-Calculator/)** · **[Download for offline use](https://github.com/MqMrMqR/MqR-Calculator/releases/latest/download/MqR-Calculator.zip)** · [User guide](docs/Guide.md) · [Roadmap](#roadmap) · [Help wanted](#help-wanted)
+**[Download for Windows x64](https://github.com/MqMrMqR/MqR-Calculator/releases/latest/download/MqR-Calculator-Windows-x64.exe)** · **[Open in browser](https://mqmrmqr.github.io/MqR-Calculator/)** · [Offline web ZIP](https://github.com/MqMrMqR/MqR-Calculator/releases/latest/download/MqR-Calculator.zip) · [User guide](docs/Guide.md) · [Roadmap](#roadmap) · [Help wanted](#help-wanted)
 
 [![MqR Calculator displaying the factors of X squared minus one](Preview/Calculator.png)](https://mqmrmqr.github.io/MqR-Calculator/?edition=MqR)
+
+## Windows desktop
+
+<img align="right" src="Preview/Windows.png" width="170" alt="Windows app showing the final factoring step with a floating toolbar">
+
+Run the portable EXE on Windows x64 with [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The calculator floats directly on the desktop. Both editions and the symbolic engine work offline.
+
+- Drag the dotted grip to move the calculator.
+- Choose **Main** or **MqR** to switch without clearing either screen.
+- In MqR, select **?** to open the CAS guide.
+- Use **−** to minimize and **×** to quit. **SHIFT AC** turns off just the calculator display.
+
+The Rust app uses Tauri to manage the window and embeds the same keypad, LCD and calculation engines as the website. [Build and test the desktop app](desktop/README.md).
+
+<br clear="right">
 
 ## Choose an edition
 
@@ -50,12 +65,12 @@ The symbolic engine loads on first use. It runs SymPy in a Web Worker through Py
 | Stage | Status | Goal |
 | --- | --- | --- |
 | 1 · Web calculator | Available | Improve accuracy, solution steps and mobile controls. |
-| 2 · Native app in Rust | Planned next | Bring the calculator to a standalone app and check its results against the web version. |
+| 2 · Rust desktop app | Available for Windows x64 | Test more display scales and expand desktop support. |
 | 3 · Calculator operating system | Planned after the app | Build a dedicated OS that boots directly into the calculator. |
 
 ## Help wanted
 
-Contributions are welcome at every stage. A single equation with the expected result and the first incorrect step makes a useful bug report. You can also test a browser, improve the guide, or help design the Rust app and the future OS.
+Contributions are welcome at every stage. A single equation with the expected result and the first incorrect step makes a useful bug report. You can also test a browser, improve the Windows app, or help design the future OS.
 
 [Report an issue](https://github.com/MqMrMqR/MqR-Calculator/issues/new) · [Contributing and tests](CONTRIBUTING.md) · [Release notes](https://github.com/MqMrMqR/MqR-Calculator/releases/latest) · [Contributors](https://github.com/MqMrMqR/MqR-Calculator/graphs/contributors)
 

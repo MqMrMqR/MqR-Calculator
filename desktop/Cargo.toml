@@ -1,0 +1,24 @@
+[package]
+name = "mqr-calculator"
+version = "1.1.0"
+edition = "2021"
+description = "Floating scientific calculator with offline symbolic algebra"
+authors = ["MqMrMqR"]
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+strip = true
+panic = "abort"

@@ -1,0 +1,13 @@
+{
+  "productName": "MqR Calculator",
+  "identifier": "io.github.mqmrmqr.calculator",
+  "build": { "frontendDist": "../site" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' blob: 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; worker-src blob:; object-src 'none'; frame-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": { "icon": ["icons/icon.ico", "icons/icon.png"] }
+}

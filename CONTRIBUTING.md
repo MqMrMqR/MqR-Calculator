@@ -15,7 +15,7 @@ Search [existing issues](https://github.com/MqMrMqR/MqR-Calculator/issues) first
 
 ## Future projects
 
-If you are interested in the Rust app or the calculator operating system, [start a discussion in an issue](https://github.com/MqMrMqR/MqR-Calculator/issues/new). A small test case that both the web and native implementations can run is particularly useful.
+To improve the [Rust desktop app](desktop/README.md) or help design the calculator operating system, [start a discussion in an issue](https://github.com/MqMrMqR/MqR-Calculator/issues/new). For desktop layout issues, include the display resolution and Windows scaling percentage.
 
 
 ## Development

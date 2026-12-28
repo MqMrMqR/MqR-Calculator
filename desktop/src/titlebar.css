@@ -1,0 +1,166 @@
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+}
+body {
+  --bar: __BAR__px;
+  --gap: __GAP__px;
+  display: grid;
+  grid-template-rows: var(--bar) 1fr;
+  gap: var(--gap);
+  height: 100vh;
+  min-height: 0;
+  align-items: stretch;
+  justify-items: stretch;
+}
+main {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  filter: none;
+}
+.editions {
+  position: relative;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: linear-gradient(#343538, #202123);
+  border: 1px solid #121314;
+  box-shadow:
+    inset 0 1px #ffffff20,
+    inset 0 -1px #ffffff08;
+  border-radius: 15px;
+  color: #ecedeb;
+  cursor: grab;
+}
+.editions .grip {
+  flex: 1;
+  min-width: 13px;
+  height: 100%;
+  order: 1;
+  display: grid;
+  place-items: center;
+}
+.grip::before {
+  content: '';
+  width: min(28px, 70%);
+  height: 10px;
+  background: radial-gradient(circle, #a1a2a4 1px, transparent 1.25px) center / 5px 5px;
+  opacity: 0.8;
+}
+.editions .picker {
+  padding: 2px;
+  border: 0;
+  background: #141516;
+  box-shadow:
+    inset 0 1px 3px #000b,
+    0 1px #ffffff1a;
+}
+.editions .picker label {
+  width: clamp(39px, 16vw, 59px);
+  font:
+    600 12px/24px 'Segoe UI',
+    sans-serif;
+  color: #c1c2c5;
+}
+.editions .picker label:hover {
+  background: #393a3b;
+}
+.editions .picker input:checked + label {
+  background: linear-gradient(#c7df88, #a2c251);
+  color: #171e0d;
+  box-shadow: inset 0 1px #ffffff60;
+}
+.editions .picker input:checked + label::before,
+#guide summary::after {
+  display: none;
+}
+.editions .control,
+#guide summary {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: #e8e9ea;
+  height: 28px;
+  border-radius: 10px;
+  width: clamp(26px, 10vw, 37px);
+  font:
+    600 15px/1 'Segoe UI',
+    sans-serif;
+  margin: 0;
+}
+.editions .control {
+  order: 3;
+}
+#guide {
+  order: 2;
+  cursor: default;
+}
+#guide summary {
+  color: #c7c9cc;
+  width: 25px;
+}
+.editions .control:hover,
+#guide summary:hover,
+#guide[open] summary {
+  background: #ffffff1b;
+}
+.editions .close:hover {
+  background: #c5323c;
+}
+.editions .control:active {
+  background: #101113;
+}
+.editions .control::before,
+.editions .close::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.editions .close::before {
+  transform: rotate(45deg);
+}
+.editions .close::after {
+  transform: rotate(-45deg);
+}
+.editions :is(input:focus-visible + label, button:focus-visible, #guide summary:focus-visible) {
+  outline: 2px solid #daf1a8;
+  outline-offset: -1px;
+}
+.editions .notes {
+  top: calc(100% + var(--gap) + 13px);
+  right: 50%;
+  transform: translateX(50%);
+  width: calc(100vw - 24px);
+  max-height: calc(100vh - 76px);
+  padding: 14px;
+  color: #22262a;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.editions .notes kbd {
+  white-space: pre-wrap;
+}
+@media (max-width: 226px) {
+  .editions {
+    gap: 0;
+    padding-inline: 3px;
+  }
+  .editions .picker label {
+    width: 35px;
+    font-size: 11px;
+  }
+  .editions .control,
+  #guide summary {
+    width: 22px;
+  }
+}
