@@ -461,11 +461,14 @@ function drawCas(c) {
   if (answer) {
     if (step) header = step.title;
     else if (replay) header = 'Hist ' + header;
+    else if (answer.label?.endsWith('≠')) header = 'Domain';
     else if (answer.label) header = state.answers.length > 1 ? answer.label : header + ' ' + answer.label;
     if (decimals) header = header.replace(/=$/, '') + '≈';
     if (box.u + box.d > 21 || (step && box.w > 96 && box.w <= 100))
       box = expressionBox(compactPowers(tokens), true);
     if (box.u + box.d > 21) box = word(answer.plain || literal(tokens));
+    // Keep each exclusion together so the number cannot be mistaken for a root.
+    if (answer.label?.endsWith('≠')) box = rowBox([word(answer.label), box]);
   } else if (stage) header += ' ' + stage;
   else if (!['diff', 'integral', 'nth', 'system'].includes(state.op)) header += '(' + c.variable + ')';
   const count = step

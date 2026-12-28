@@ -303,6 +303,19 @@ const { pathToFileURL } = require('node:url');
     await check('ac ac shift 3 1 shift integral calc sq right 3 =', '6');
     await check('shift 3 4 sin calc ) ÷ calc alpha calc 0 =', 'X=π×n');
     await check('down', 'n≠0');
+    // The readout combines both rows. Check that ≠ actually sits next to 0 on the LCD.
+    const inequality = await page.evaluate(() => {
+      const rows = [];
+      for (let y = 16; y <= 22; y++) {
+        let bits = 0;
+        for (let x = 84; x < 89; x++)
+          bits = 2 * bits + Number(ctx.getImageData(x * 10 + 4, y * 10 + 4, 1, 1).data[3] > 0);
+        rows.push(bits);
+      }
+      return rows;
+    });
+    assert.deepEqual(inequality, [1, 2, 31, 4, 31, 8, 16]);
+    checks++;
     await check('shift 3 1 ans =', 'No Ans');
     await check('ac ac sin calc ) ÷ sin calc ) =', '1');
     await check('calc down', 'Domain 2/3 sin(X)≠0');
