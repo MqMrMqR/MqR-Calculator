@@ -459,6 +459,19 @@ const { pathToFileURL } = require('node:url');
       [1920, 1080],
     ]) {
       await page.setViewportSize({ width, height });
+      const locations = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('.picker label, #guide summary, #face')].map((element) =>
+            element.getBoundingClientRect().toJSON(),
+          ),
+        );
+      const initial = await locations();
+      await select('main');
+      assert.deepEqual(await locations(), initial, 'Main controls moved at ' + width);
+      await select('mqr');
+      assert.deepEqual(await locations(), initial, 'MqR controls moved at ' + width);
+      assert.ok(await page.evaluate(() => document.querySelector('#glass').getAnimations().length <= 1));
+      checks += 3;
       const ok = await page.evaluate(() => {
         const frame = document.querySelector('main').getBoundingClientRect();
         const controls = document.querySelector('.editions').getBoundingClientRect();
@@ -471,6 +484,10 @@ const { pathToFileURL } = require('node:url');
       assert.ok(ok, 'layout ' + width);
       checks++;
     }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await select('main');
+    assert.equal(await page.evaluate(() => document.querySelector('#glass').getAnimations().length), 0);
+    checks++;
     assert.deepEqual(errors, []);
     assert.deepEqual(network, []);
     console.log(checks + ' MqR checks passed, offline');

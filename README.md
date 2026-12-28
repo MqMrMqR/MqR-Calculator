@@ -17,8 +17,10 @@ Use a 50-key scientific calculator with a dot-matrix display. Switch to the MqR 
 Run the portable EXE on Windows x64 with [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The calculator floats directly on the desktop. Both editions and the symbolic engine work offline.
 
 - Drag the dotted grip to move the calculator.
-- Choose **Main** or **MqR** to switch without clearing either screen.
-- In MqR, select **?** to open the CAS guide.
+- Choose **Main** or **MqR** to switch without clearing either screen. The buttons stay in place as the green selection slides across.
+- Click **↑** to keep the calculator on top of other windows. Click again to release it.
+- Use the two magnifying glasses or drag the bottom edge to resize. Press **Ctrl 0** to reset.
+- Select **?** for the current edition's guide.
 - Use **−** to minimize and **×** to quit. **SHIFT AC** turns off just the calculator display.
 
 The Rust app uses Tauri to manage the window and embeds the same keypad, LCD and calculation engines as the website. [Build and test the desktop app](desktop/README.md).

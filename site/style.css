@@ -270,14 +270,38 @@ button:active .cap {
   color: #282c31;
 }
 .picker {
+  --inset: 4px;
+  --selection: linear-gradient(#34363b, #232429);
+  position: relative;
   display: flex;
-  padding: 4px;
+  padding: var(--inset);
   border-radius: 28px;
   background: #ffffffcc;
   border: 1px solid #c3c5c57a;
   box-shadow:
     0 2px 4px #171b2209,
     0 6px 16px #171b2206;
+}
+.picker::before {
+  content: '';
+  position: absolute;
+  inset: var(--inset) auto var(--inset) var(--inset);
+  width: calc(50% - var(--inset));
+  background: var(--selection);
+  box-shadow: 0 1px 3px #171b2238;
+  border-radius: 22px;
+  pointer-events: none;
+}
+body[data-edition='MqR'] .picker::before {
+  transform: translateX(100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .picker::before {
+    transition: transform 190ms cubic-bezier(0.2, 0.8, 0.24, 1);
+  }
+  .picker label {
+    transition: color 140ms ease;
+  }
 }
 .picker input {
   position: absolute;
@@ -286,6 +310,7 @@ button:active .cap {
   height: 1px;
 }
 .picker label {
+  position: relative;
   font:
     600 14px/35px 'Segoe UI',
     Arial,
@@ -297,7 +322,7 @@ button:active .cap {
   cursor: pointer;
 }
 .picker label:hover {
-  background: #eaebeb;
+  color: #24272c;
 }
 .picker input:focus-visible + label,
 #guide summary:focus-visible {
@@ -306,25 +331,29 @@ button:active .cap {
 }
 .picker input:checked + label {
   color: #fff;
-  background: linear-gradient(#34363b, #232429);
-  box-shadow: 0 1px 3px #171b2238;
 }
-.picker input:checked + label::before {
+.picker label::before {
   content: '';
-  display: inline-block;
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 8px;
   width: 6px;
   height: 6px;
-  margin-right: 7px;
   border-radius: 50%;
   background: #b3ddbc;
-  vertical-align: 2px;
+  opacity: 0;
 }
-body:not([data-edition='MqR']) :is(#guide, .cas-legend) {
+.picker input:checked + label::before {
+  opacity: 1;
+}
+body[data-edition='Main'] :is(.cas-guide, .cas-legend),
+body[data-edition='MqR'] .main-guide {
   display: none;
 }
 #guide summary {
   display: block;
-  width: fit-content;
+  width: 106px;
+  text-align: right;
   margin: 8px 6px 0 auto;
   padding: 3px 6px;
   font-weight: 600;

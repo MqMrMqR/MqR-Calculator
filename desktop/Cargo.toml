@@ -1,6 +1,6 @@
 [package]
 name = "mqr-calculator"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 description = "Floating scientific calculator with offline symbolic algebra"
 authors = ["MqMrMqR"]

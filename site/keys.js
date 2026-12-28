@@ -248,6 +248,8 @@ function switchEdition(name) {
   calculator = editions[name];
   document.body.dataset.edition = name;
   guide.open = false;
+  guide.querySelector('summary').textContent = name === 'MqR' ? 'CAS Guide' : 'Key Guide';
+  guide.querySelector('.notes').scrollTop = 0;
   for (const input of editionInputs) input.checked = input.value === name;
   try {
     localStorage.setItem('perfect-edition', name);
@@ -255,8 +257,18 @@ function switchEdition(name) {
   resetIdleTimer();
   paint();
 }
+let editionFlash;
 for (const input of editionInputs) {
-  input.onchange = () => switchEdition(input.value);
+  input.onchange = () => {
+    switchEdition(input.value);
+    editionFlash?.cancel();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      editionFlash = glass.animate([{ filter: 'brightness(1.12) contrast(.8)' }, { filter: 'none' }], {
+        duration: 210,
+        easing: 'ease-out',
+      });
+    }
+  };
   input.onclick = (e) => {
     if (e.detail) input.blur();
   };

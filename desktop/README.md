@@ -2,7 +2,17 @@
 
 [Download the Windows x64 EXE](https://github.com/MqMrMqR/MqR-Calculator/releases/latest/download/MqR-Calculator-Windows-x64.exe) · [Calculator guide](../docs/Guide.md) · [Release notes](https://github.com/MqMrMqR/MqR-Calculator/releases/latest)
 
-The portable application uses the Windows WebView2 runtime. Start the EXE, drag the dotted grip to move it, and choose Main or MqR on the top strip. The active edition is highlighted in green. Use **?** in MqR to read the guide. Settings are stored locally in the app's own profile.
+The portable application uses the Windows WebView2 runtime. Start the EXE, drag the dotted grip to move it, and choose Main or MqR on the top strip. The active edition is highlighted in green. Use **?** to read the guide for the current edition.
+
+| Control | Action |
+| --- | --- |
+| Up arrow in the toolbar | Toggle **Always on top**. Green means pinned. The app starts unpinned. |
+| Magnifying glasses, Ctrl + or Ctrl − | Enlarge or shrink the window while keeping the calculator's proportions. |
+| Ctrl and mouse wheel | Adjust the window size in steps. |
+| Bottom grip | Drag vertically to resize. Double-click to reset. |
+| Ctrl 0 | Return to the default size for your screen. |
+
+The app remembers your last size and fits it to the available desktop at startup. The edition animation respects reduced motion settings.
 
 ## Build from source
 

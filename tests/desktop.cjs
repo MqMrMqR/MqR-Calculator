@@ -54,6 +54,62 @@ const assert = require('node:assert/strict');
       };
     });
     assert.deepEqual(layout, { clear: true, fits: true });
+    const nativeCheck = (check) =>
+      execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-File', path.join(__dirname, 'window.ps1'), String(app.pid), check],
+        { stdio: 'inherit', windowsHide: true },
+      );
+    const positions = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.picker label, #guide summary, .control, #face')].map((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [x, y, width, height];
+        }),
+      );
+    const controls = await positions();
+    const width = () => page.evaluate(() => innerWidth);
+    const initial = await width();
+    const checkSize = async (target) => {
+      await page.waitForFunction((w) => Math.abs(innerWidth - w) <= 1, target);
+      const [w, h, right] = await page.evaluate(() => [
+        innerWidth,
+        document.querySelector('#face').getBoundingClientRect().height,
+        document.querySelector('.close').getBoundingClientRect().right,
+      ]);
+      assert.ok(Math.abs((w * 1298) / 618 - h) < 3 && right <= w, 'aspect ratio and toolbar at ' + w);
+    };
+    await page.locator('#guide summary').click();
+    assert.ok(await page.locator('.main-guide').isVisible());
+    await page.keyboard.press('Escape');
+    await page.locator('.pin').click();
+    await page.locator('.pin[aria-pressed=true]').waitFor();
+    nativeCheck('Pinned');
+    await page.locator('.smaller').click();
+    await checkSize(Math.max(224, initial - 24));
+    await page.locator('.larger').click();
+    await checkSize(initial);
+    await page.keyboard.press('Control+-');
+    await checkSize(Math.max(224, initial - 24));
+    await page.keyboard.press('Control+0');
+    await checkSize(initial);
+    const edge = await page.locator('.resize-edge').boundingBox();
+    const x = edge.x + edge.width / 2;
+    const y = edge.y + edge.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 100);
+    await page.mouse.up();
+    await checkSize(Math.max(224, initial - 48));
+    for (let i = 0; i < 8; i++) await page.keyboard.press('Control+-');
+    await checkSize(224);
+    const small = await positions();
+    await page.locator('[for=mqr-edition]').click();
+    assert.deepEqual(await positions(), small);
+    await page.locator('[for=main-edition]').click();
+    await page.keyboard.press('Control+0');
+    await checkSize(initial);
+    console.log('Zoom buttons, shortcut, drag, minimum size and reset passed');
     const read = () => page.locator('#readout').textContent();
     const tap = async (keys) => {
       for (const key of keys.split(' ')) await page.locator('[data-key="' + key + '"]').click();
@@ -61,6 +117,7 @@ const assert = require('node:assert/strict');
     await tap('6 × 9 =');
     assert.equal(await read(), '6×9 54');
     await page.locator('[for=mqr-edition]').click();
+    assert.deepEqual(await positions(), controls);
     await page.locator('#guide summary').click();
     assert.ok(await page.locator('.notes').isVisible());
     await page.keyboard.press('Escape');
@@ -82,13 +139,13 @@ const assert = require('node:assert/strict');
     await page.keyboard.press('ArrowDown');
     assert.match(await read(), /3\/3/);
     await wait(450);
+    nativeCheck('Pinned');
     await shot();
+    await page.locator('.pin').click();
+    await page.locator('.pin[aria-pressed=false]').waitFor();
+    nativeCheck('Unpinned');
     await page.locator('.minimize').click();
-    execFileSync(
-      'powershell.exe',
-      ['-NoProfile', '-File', path.join(__dirname, 'window.ps1'), String(app.pid)],
-      { stdio: 'inherit', windowsHide: true },
-    );
+    nativeCheck('Restore');
     assert.match(await read(), /3\/3/);
     await page.locator('.close').click();
     assert.equal(await Promise.race([exited, wait(4000).then(() => 'timeout')]), 0);

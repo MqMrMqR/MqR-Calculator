@@ -28,8 +28,8 @@ main {
   inset: auto;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px 6px;
+  gap: 0;
+  padding: 4px;
   background: linear-gradient(#343538, #202123);
   border: 1px solid #121314;
   box-shadow:
@@ -55,7 +55,8 @@ main {
   opacity: 0.8;
 }
 .editions .picker {
-  padding: 2px;
+  --inset: 2px;
+  --selection: linear-gradient(#c7df88, #a2c251);
   border: 0;
   background: #141516;
   box-shadow:
@@ -63,37 +64,34 @@ main {
     0 1px #ffffff1a;
 }
 .editions .picker label {
-  width: clamp(39px, 16vw, 59px);
+  width: clamp(35px, calc(18vw - 6px), 59px);
   font:
     600 12px/24px 'Segoe UI',
     sans-serif;
   color: #c1c2c5;
 }
 .editions .picker label:hover {
-  background: #393a3b;
+  color: white;
 }
 .editions .picker input:checked + label {
-  background: linear-gradient(#c7df88, #a2c251);
   color: #171e0d;
-  box-shadow: inset 0 1px #ffffff60;
 }
-.editions .picker input:checked + label::before,
+.editions .picker label::before,
 #guide summary::after {
   display: none;
 }
 .editions .control,
 #guide summary {
   position: relative;
+  flex: none;
   display: grid;
   place-items: center;
   color: #e8e9ea;
   height: 28px;
-  border-radius: 10px;
-  width: clamp(26px, 10vw, 37px);
-  font:
-    600 15px/1 'Segoe UI',
-    sans-serif;
+  border-radius: 9px;
+  width: 30px;
   margin: 0;
+  padding: 0;
 }
 .editions .control {
   order: 3;
@@ -104,7 +102,13 @@ main {
 }
 #guide summary {
   color: #c7c9cc;
-  width: 25px;
+  font-size: 0;
+}
+#guide summary::before {
+  content: '?';
+  font:
+    600 15px/1 'Segoe UI',
+    sans-serif;
 }
 .editions .control:hover,
 #guide summary:hover,
@@ -117,20 +121,43 @@ main {
 .editions .control:active {
   background: #101113;
 }
-.editions .control::before,
-.editions .close::after {
-  content: '';
+.editions .pin[aria-pressed='true'] {
+  color: #c7e78a;
+  background: #a6c7592b;
+  box-shadow: inset 0 0 0 1px #bade7359;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editions .pin svg {
+    transition: transform 160ms ease-out;
+  }
+  .editions .pin[aria-pressed='true'] svg {
+    transform: translateY(-1.5px);
+  }
+}
+.editions .notes section + section {
+  margin-top: 16px;
+}
+.resize-edge {
   position: absolute;
-  width: 12px;
-  height: 1.5px;
-  border-radius: 2px;
-  background: currentColor;
+  left: 12%;
+  right: 12%;
+  bottom: 0;
+  height: 3%;
+  cursor: ns-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
 }
-.editions .close::before {
-  transform: rotate(45deg);
+.resize-edge::after {
+  content: '';
+  width: 13%;
+  height: 3px;
+  background: #ffffff38;
+  border-radius: 4px;
 }
-.editions .close::after {
-  transform: rotate(-45deg);
+.resize-edge:hover::after,
+.resize-edge:active::after {
+  background: #c7df88;
 }
 .editions :is(input:focus-visible + label, button:focus-visible, #guide summary:focus-visible) {
   outline: 2px solid #daf1a8;
@@ -150,17 +177,28 @@ main {
 .editions .notes kbd {
   white-space: pre-wrap;
 }
-@media (max-width: 226px) {
-  .editions {
-    gap: 0;
-    padding-inline: 3px;
-  }
-  .editions .picker label {
-    width: 35px;
-    font-size: 11px;
-  }
+@media (max-width: 305px) {
   .editions .control,
   #guide summary {
-    width: 22px;
+    width: clamp(20px, calc(13vw - 9.5px), 30px);
+  }
+  .editions .picker label {
+    font-size: 11px;
+  }
+}
+@media (max-width: 223px) {
+  .editions .control,
+  #guide summary {
+    width: 9vw;
+  }
+  .editions .control svg {
+    width: 7vw;
+  }
+  .editions .picker label {
+    width: 16vw;
+    font-size: 5vw;
+  }
+  .editions {
+    padding-inline: 1px;
   }
 }

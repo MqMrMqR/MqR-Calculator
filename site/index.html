@@ -31,78 +31,103 @@
         <label for="mqr-edition">MqR</label>
       </div>
       <details id="guide">
-        <summary>CAS Guide</summary>
-        <div class="notes" role="region" aria-label="CAS instructions" tabindex="0">
-          <h2>Symbolic calculations</h2>
-          <p>
-            MqR starts in <strong>COMP</strong>. Press <strong>MODE 4</strong> or <strong>SHIFT 3</strong> to
-            open CAS. Use <strong>▼</strong> for page 2 and <strong>▲</strong> for page 1. Press a number to
-            choose an operation.
-          </p>
-          <h3>Try factoring</h3>
-          <p>Choose <strong>2 Factor</strong> and enter the following keys in order.</p>
-          <kbd>CALC x² − 1 =</kbd>
-          <p>
-            The result is <strong>(X−1)(X+1)</strong>. Press <strong>CALC</strong> again to see how it was
-            factored.
-          </p>
-          <h3>Follow the steps</h3>
-          <p>
-            Press <strong>CALC</strong> or the keyboard key <strong>K</strong> to start at the first step. Press
-            <strong>▲</strong> on a result to go straight to the preceding step. For multiple solutions, the
-            arrows move through the solutions first.
-          </p>
-          <p>
-            The highlighted number shows your step. Use <strong>▼</strong> to go forward and
-            <strong>▲</strong> to go back. Scroll long expressions with <strong>◀ ▶</strong>. Press
-            <strong>CALC</strong>, <strong>=</strong> or <strong>AC</strong> to return.
-          </p>
-          <p>
-            <strong>Exclude</strong> lists values that make the original denominator zero.
-            <strong>Flip sign</strong> shows why reversing a difference changes its sign.
-            <strong>Cancel</strong> crosses out common factors. <strong>Reduced</strong> shows what remains.
-          </p>
-          <h3>Enter an expression</h3>
-          <p>
-            Press <strong>CALC</strong> to insert the current variable, initially X. Use <strong>RCL</strong> to
-            select another one. Enter Y with <strong>ALPHA S⇔D</strong> and Z with <strong>ALPHA M+</strong>.
-          </p>
-          <p>
-            Use <strong>ALPHA CALC</strong> for an equals sign inside an equation. Solve and System assume a
-            right side of zero if you enter only the left side.
-          </p>
-          <p>
-            You can paste an expression such as <code>sin(x)/x</code> into an open field.
-            <strong>ENG</strong> enters ∞. CAS uses radians.
-          </p>
-          <h3>Try a limit</h3>
-          <p>Choose <strong>7 Limit</strong> to evaluate sin(X)/X as X approaches zero.</p>
-          <kbd>sin CALC ) ÷ CALC = 0 =</kbd>
-          <p>The limit is <strong>1</strong>.</p>
-          <h3>Read and reuse results</h3>
-          <p>
-            Press <strong>=</strong> to confirm each field. Use <strong>▲ ▼</strong> to browse solutions and
-            <strong>S⇔D</strong> to switch between exact and decimal results when available.
-          </p>
-          <p>
-            From a result, press <strong>=</strong> to edit the problem or <strong>AC</strong> to clear it.
-            Choose another operation with <strong>SHIFT 3</strong> and insert the selected result with
-            <strong>Ans</strong>.
-          </p>
-          <h3>Recall a problem</h3>
-          <p>
-            Press <strong>AC</strong> to clear a result, then <strong>▲</strong> for the latest problem or
-            <strong>▼</strong> for the oldest. From a result, <strong>SHIFT ▲</strong> jumps to the previous
-            problem. Use <strong>▲ ▼</strong> to browse history.
-          </p>
-          <p>
-            <strong>Hist</strong> shows saved problems. <strong>#1 ×3</strong> means the first problem was
-            calculated three times. Repeats share one entry and do not add steps.
-          </p>
-          <p>
-            Press <strong>=</strong> to see the saved result,
-            <strong>DEL</strong> to edit a copy or <strong>CALC</strong> to review the steps.
-          </p>
+        <summary>Key Guide</summary>
+        <div class="notes" role="region" aria-label="Calculator instructions" tabindex="0">
+          <section class="main-guide">
+            <h2>Scientific calculations</h2>
+            <p>
+              Start in <strong>COMP</strong>. Press <strong>MODE</strong> to choose another mode or
+              <strong>SHIFT MODE</strong> to change the angle unit and display settings.
+            </p>
+            <h3>Try a fraction</h3>
+            <p>
+              Press the fraction key, enter 6, press ▼, enter 9 and press <strong>=</strong>. Press
+              <strong>S⇔D</strong> to switch between 2/3 and its decimal value.
+            </p>
+            <h3>Keyboard shortcuts</h3>
+            <p>
+              Use <strong>Enter</strong> for =, <strong>Esc</strong> for AC and <strong>Backspace</strong> for
+              DEL. Press F1 for SHIFT, F2 for ALPHA and F3 for MODE.
+            </p>
+            <h3>Switch editions</h3>
+            <p>
+              Use <strong>MODE 4</strong> for BASE-N. For symbolic calculations and worked steps, choose
+              <strong>MqR</strong> and press <strong>MODE 4</strong>. Each edition keeps its own screen.
+            </p>
+          </section>
+          <section class="cas-guide">
+            <h2>Symbolic calculations</h2>
+            <p>
+              MqR starts in <strong>COMP</strong>. Press <strong>MODE 4</strong> or
+              <strong>SHIFT 3</strong> to open CAS. Use <strong>▼</strong> for page 2 and
+              <strong>▲</strong> for page 1. Press a number to choose an operation.
+            </p>
+            <h3>Try factoring</h3>
+            <p>Choose <strong>2 Factor</strong> and enter the following keys in order.</p>
+            <kbd>CALC x² − 1 =</kbd>
+            <p>
+              The result is <strong>(X−1)(X+1)</strong>. Press <strong>CALC</strong> again to see how it was
+              factored.
+            </p>
+            <h3>Follow the steps</h3>
+            <p>
+              Press <strong>CALC</strong> or the keyboard key <strong>K</strong> to start at the first step.
+              Press <strong>▲</strong> on a result to go straight to the preceding step. For multiple
+              solutions, the arrows move through the solutions first.
+            </p>
+            <p>
+              The highlighted number shows your step. Use <strong>▼</strong> to go forward and
+              <strong>▲</strong> to go back. Scroll long expressions with <strong>◀ ▶</strong>. Press
+              <strong>CALC</strong>, <strong>=</strong> or <strong>AC</strong> to return.
+            </p>
+            <p>
+              <strong>Exclude</strong> lists values that make the original denominator zero.
+              <strong>Flip sign</strong> shows why reversing a difference changes its sign.
+              <strong>Cancel</strong> crosses out common factors. <strong>Reduced</strong> shows what remains.
+            </p>
+            <h3>Enter an expression</h3>
+            <p>
+              Press <strong>CALC</strong> to insert the current variable, initially X. Use
+              <strong>RCL</strong> to select another one. Enter Y with <strong>ALPHA S⇔D</strong> and Z with
+              <strong>ALPHA M+</strong>.
+            </p>
+            <p>
+              Use <strong>ALPHA CALC</strong> for an equals sign inside an equation. Solve and System assume a
+              right side of zero if you enter only the left side.
+            </p>
+            <p>
+              You can paste an expression such as <code>sin(x)/x</code> into an open field.
+              <strong>ENG</strong> enters ∞. CAS uses radians.
+            </p>
+            <h3>Try a limit</h3>
+            <p>Choose <strong>7 Limit</strong> to evaluate sin(X)/X as X approaches zero.</p>
+            <kbd>sin CALC ) ÷ CALC = 0 =</kbd>
+            <p>The limit is <strong>1</strong>.</p>
+            <h3>Read and reuse results</h3>
+            <p>
+              Press <strong>=</strong> to confirm each field. Use <strong>▲ ▼</strong> to browse solutions and
+              <strong>S⇔D</strong> to switch between exact and decimal results when available.
+            </p>
+            <p>
+              From a result, press <strong>=</strong> to edit the problem or <strong>AC</strong> to clear it.
+              Choose another operation with <strong>SHIFT 3</strong> and insert the selected result with
+              <strong>Ans</strong>.
+            </p>
+            <h3>Recall a problem</h3>
+            <p>
+              Press <strong>AC</strong> to clear a result, then <strong>▲</strong> for the latest problem or
+              <strong>▼</strong> for the oldest. From a result, <strong>SHIFT ▲</strong> jumps to the previous
+              problem. Use <strong>▲ ▼</strong> to browse history.
+            </p>
+            <p>
+              <strong>Hist</strong> shows saved problems. <strong>#1 ×3</strong> means the first problem was
+              calculated three times. Repeats share one entry and do not add steps.
+            </p>
+            <p>
+              Press <strong>=</strong> to see the saved result, <strong>DEL</strong> to edit a copy or
+              <strong>CALC</strong> to review the steps.
+            </p>
+          </section>
         </div>
       </details>
     </aside>
